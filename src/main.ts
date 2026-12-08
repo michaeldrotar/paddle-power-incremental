@@ -1,86 +1,383 @@
 import './style.css';
-import {initial,parseSave,upgrades,cost,available,buy,reward,credit,prestige,jump,annexCost,buyAnnex,builds,nextObjective,type Doctrine,type Save,type Upgrade,type Module,type Stage} from './rules.ts';
-import {createCourt,newBall,stepCourt,pulse,colors,type Court} from './engine.ts';
-const $ = <T extends HTMLElement>(s:string)=>document.querySelector<T>(s)!;
-let save:Save=parseSave(localStorage.getItem('pong-takeover-v1'));
-$('#app').innerHTML=`<header><a class="brand" href="./"><span class="brand-icon">H<span>↗</span></span><div>PONG<span class="subtitle">HOSTILE TAKEOVER</span></div></a><div class="edition"><i></i> PLAYABLE CONCEPT <span> / </span> LOCAL DEMO 02</div><button id="sound" class="quiet">Sound off</button></header>
-<main><div class="intro"><div><div class="eyebrow">AN INCREMENTAL ACT OF CORPORATE AGGRESSION</div><h1>First, return the ball.<br><em>Then, own the game.</em></h1></div><p>A paddle. A power plant. A planetary monopoly.<br>Keep the rally alive and acquire everything it touches.</p></div>
-<div class="workspace"><section class="installation"><nav class="stages"><span data-stage="0">01 <b>THE RALLY</b></span><span data-stage="1">02 <b>THE INSTALLATION</b></span><span data-stage="2">03 <b>THE ORBIT</b></span></nav><div class="arena-head"><div><span class="live-dot"></span><strong id="arena-title"></strong><span id="mode-label"></span></div><span id="rally">RALLY 00</span></div><div class="canvas-wrap"><canvas id="game" width="1000" height="570" tabindex="0" aria-label="Pong arena. Use W and S or arrow keys to move. Space pauses."></canvas><div id="announcement"></div><div class="arena-watermark">HT / RESEARCH DIVISION</div><button id="start">START THE RALLY <span>↗</span></button></div><div class="telemetry"><div><label>OUTPUT / SEC</label><strong id="output">0 <small>e/s</small></strong></div><div><label>RALLY RECORD</label><strong id="record">0 <small>returns</small></strong></div><div><label>INSTALLATION</label><strong id="status">Manual <small>operation</small></strong></div><button id="pause" class="quiet">Ⅱ Pause</button><button id="restart" class="quiet">↻ Re-serve</button></div>
-<div class="directive"><span id="goal-number">01</span><div><label>YOUR NEXT MOVE</label><p id="goal"></p><div id="goal-progress"></div><div id="milestones" class="milestones" aria-label="Acquisition milestones"></div></div></div>
-<div id="automation" class="automation"><div><label>RALLY OPERATIONS</label><p id="automation-readout"></p></div><button id="pulse">Rally pulse <kbd>E</kbd></button><button id="manual" class="quiet">Take control · ×1.5</button><small>Pulse lines up shots, cools 45% heat and cashes stored charge. Manual returns earn ×1.5 after automation.</small></div><div id="engineer" class="engineer"><div class="section-heading"><h3>Rally engineering</h3><span>CLICK A SLOT TO CYCLE ITS MODULE</span></div><div class="module-slots"></div><div class="risk-control"><label>Rally intensity <small id="risk-label"></small></label><input id="risk" type="range" min="0" max="2" step="1"><div class="risk-ends"><span>STABLE / STEADY</span><span>VOLATILE / ×2.6 YIELD</span></div></div><p class="hint">Batteries straighten shots and store energy. Coolers calm hot rallies. Accelerators feed fast battery crossings; splitters trade extra balls for heat. Safety rails rescue misses for only 1 e.</p></div>
-<section id="network"><div class="section-heading"><h3>The court network</h3><span>SAME BALLS. MORE REAL ESTATE.</span></div><p class="hint">Steady annexes cool the flagship by 2%/s each. Surge annexes add 20% to flagship battery yield. Every annex earns energy from its own live rally.</p><div id="annexes"></div><button id="build-annex">Build annex</button><div id="network-summary"></div></section><div class="instructions"><b>THE CONTROLS</b><span><kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> or move pointer over court</span><span><kbd>Space</kbd> pause · <kbd>R</kbd> re-serve</span></div></section>
-<aside><div class="balance"><label>AVAILABLE ENERGY</label><div><strong id="energy">0</strong><span>e</span></div><p id="income-caption">Every return is an acquisition.</p><svg viewBox="0 0 300 35" preserveAspectRatio="none"><path d="M0 30 L35 30 L45 24 L80 24 L90 17 L140 17 L150 22 L185 22 L195 10 L240 10 L250 2 L300 2"/></svg></div><div class="section-heading"><h2>Acquire & expand</h2><span>CAPITAL EXPENDITURE</span></div><div id="upgrades"></div><div id="prestige" class="prestige"><label>THE FINAL ACQUISITION</label><h3>Liquidate the sky.</h3><p>Liquidate the entire network. Choose the physics of your next company. Both charters keep a permanent ×1.5 energy dividend.</p><label for="doctrine">NEXT COMPANY CHARTER</label><select id="doctrine"><option value="gravity">Gravity · curved shots, double battery charge</option><option value="elastic">Elastic · faster wall bounces, pulse every 8s</option></select><button id="prestige-button">COLLAPSE & REINCORPORATE <span>12,000 e</span></button></div><div class="demo-tools"><label>DEMO SHORTCUTS <span>PROGRESSION SPOILERS</span></label><div><button data-jump="0">Rally +120e</button><button data-jump="1">Power plant</button><button data-jump="3">Full grid</button><button data-jump="2">Orbit</button></div><p>Jump directly into any phase to inspect the concept.</p></div><div class="save-row"><span id="save-status">● Saved on this browser</span><button id="reset">Reset save</button></div></aside></div><footer><span>PONG: HOSTILE TAKEOVER</span><span>NO SHAREHOLDERS. YET.</span><span>10–15 MINUTE EXPERIMENT</span></footer></main><div id="toast" role="status"></div><dialog id="reset-dialog"><h2>Erase the acquisition?</h2><p>This clears all local energy, upgrades and physics modifiers.</p><button id="cancel-reset">Keep playing</button><button id="confirm-reset">Reset everything</button></dialog>`;
-const canvas=$<HTMLCanvasElement>('#game'),ctx=canvas.getContext('2d')!;
-const W=1000,H=570;
-let court=createCourt(save), annexCourts=save.annexes.map(()=>createCourt(save));
-let started=false,paused=false,target=H/2,keys=new Set<string>(),last=0,earnings:{t:number;n:number}[]=[],announceTimer=0,shake=0,manual=false;
-let sound=false;let audio:AudioContext|undefined;
-const particles:{x:number;y:number;life:number;color:string}[]=[];
-function setHTML(selector:string,html:string){const el=$(selector);if(el.innerHTML!==html)el.innerHTML=html;}
-function tone(freq:number){if(!sound)return;audio??=new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=freq;g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.1);o.start();o.stop(audio.currentTime+.1);}
-function toast(t:string){$('#toast').textContent=t;$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),3200);}
-function persist(){try{localStorage.setItem('pong-takeover-v1',JSON.stringify(save));$('#save-status').textContent='● Saved on this browser';}catch{$('#save-status').textContent='Storage unavailable — session only';}}
+import {initial,parseSave,upgrades,cost,available,buy,credit,prestige,jump,annexCost,buyAnnex,builds,nextObjective,type Build,type Doctrine,type Save,type Upgrade,type Module,type Stage} from './rules.ts';
+import {createCourt,newBall,stepCourt,pulse,colors,type Ball,type Court} from './engine.ts';
+
+type Tab='shop'|'plant'|'grid';
+/** k: CSS px per court unit. dpr: bitmap px per CSS px. rot: the court stands upright on portrait screens. */
+interface View{rot:boolean;k:number;dpr:number;w:number;h:number}
+
+const W=1000,H=570,SAVE_KEY='pong-takeover-v1',PRESTIGE_COST=12000;
+const LIME='#c4f795',RED='#fa856b',MONO='ui-monospace,SFMono-Regular,Menlo,monospace',SANS='ui-rounded,system-ui,-apple-system,sans-serif';
+const $=<T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!;
+const fmt=(n:number)=>Math.floor(n).toLocaleString();
+
+// 24-unit stroke icons, shared by the DOM and the canvas.
+const icon={
+ size:'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+ spin:'M4 18C6 8 14 5 20 11M20 5v6h-6',
+ balls:'M4 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+ auto:'M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 4v4M9.5 13v1.5M14.5 13v1.5',
+ ownership:'M5 21V4h13l-3 4.5 3 4.5H5',
+ servo:'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
+ orbit:'M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M2 12c0-1.7 4.5-3.5 10-3.5S22 10.3 22 12s-4.5 3.5-10 3.5S2 13.7 2 12',
+ battery:'M7 6h10v15H7zM10 3h4v3M10 11h4M10 16h4',
+ accelerator:'M5 6l6 6-6 6M13 6l6 6-6 6',
+ splitter:'M3 12h7l8-7M10 12l8 7M15 5h3v3M15 19h3v-3',
+ cooler:'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
+ pause:'M8 5v14M16 5v14',
+ play:'M7 4l13 8-13 8z',
+ soundOn:'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12',
+ soundOff:'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5',
+ shop:'M4 8h16v12H4zM9 8V5h6v3M4 13h16',
+ bolt:'M13 2L4 14h7l-1 8 9-12h-7z',
+ grid:'M3 4h7v6H3zM14 4h7v6h-7zM8.5 14h7v6h-7zM6.5 10v2h11v-2M12 12v2',
+ pulse:'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+ manual:'M7 7h10a5 5 0 0 1 0 10H7A5 5 0 0 1 7 7zM8 10v4M6 12h4M15 11h.01M17 13h.01',
+ lock:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+ check:'M5 12l5 5 9-10',
+ restart:'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5',
+ plus:'M12 5v14M5 12h14',
+ close:'M6 6l12 12M18 6L6 18',
+ mark:'M5 4v16M9.2 17a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0M12 12l7-7M14 5h5v5',
+};
+const svg=(d:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const paths=new Map<string,Path2D>();
+const path2d=(d:string)=>{let p=paths.get(d);if(!p){p=new Path2D(d);paths.set(d,p);}return p;};
+const moduleInfo:Record<Module,string>={battery:'Stores energy, straightens shots',accelerator:'Faster shots, more heat',splitter:'Spawns a 10s bonus ball',cooler:'Calms shots, sheds heat'};
+const lockReason=(k:Upgrade)=>k==='orbit'?'Requires two annexes':'Requires Hire the machine';
+
+let save:Save=parseSave(localStorage.getItem(SAVE_KEY));
+const app=$('#app');
+app.innerHTML=`<header class="hud">
+ <div class="hud-side"><button id="pause" class="icon-btn" aria-label="Pause and open menu">${svg(icon.pause)}</button><div class="brand"><span class="mark">${svg(icon.mark)}</span><span>PONG<small>Hostile takeover</small></span></div></div>
+ <div class="wallet"><div class="wallet-main"><span class="bolt">${svg(icon.bolt)}</span><strong id="energy">0</strong><span class="unit">e</span></div><small id="output">+0.0 e/s</small></div>
+ <div class="hud-side end"><button id="sound" class="icon-btn" aria-label="Sound" aria-pressed="false">${svg(icon.soundOff)}</button></div>
+</header>
+<button id="objective" class="objective">
+ <span class="objective-top"><span class="tag">Next</span><b id="goal-title"></b><span id="goal-progress"></span></span>
+ <span class="objective-meter"><span class="meter"><i id="goal-fill"></i></span><span id="milestones" class="milestones" aria-label="Acquisition milestones"></span></span>
+ <span id="goal"></span>
+</button>
+<main id="court" class="court">
+ <div id="arena" class="arena">
+  <canvas id="game" tabindex="0" aria-label="Pong arena. Move with W and S, the arrow keys, the mouse or touch. Space pauses."></canvas>
+  <div class="arena-hud"><span><strong id="arena-title"></strong> <span id="mode-label"></span></span><span><b id="rally">RALLY 00</b> <span id="record">BEST 0</span></span></div>
+  <div id="announcement" role="status"></div>
+ </div>
+</main>
+<div class="dock">
+ <section id="panel" class="panel">
+  <div class="sheet-head"><span class="grip"></span><button id="close-sheet" class="icon-btn small" aria-label="Close panel">${svg(icon.close)}</button></div>
+  <div class="pane" data-pane="shop" role="tabpanel">
+   <header class="pane-head"><h2>Acquire &amp; expand</h2><span>Capital expenditure</span></header>
+   <div id="prestige" class="prestige" hidden>
+    <span class="eyebrow">The final acquisition</span><h3>Liquidate the sky.</h3>
+    <p>Collapse the whole network and found a new company with different physics. Every charter keeps a permanent ×1.5 energy dividend.</p>
+    <div class="charters" role="radiogroup" aria-label="Next company charter"><button role="radio" data-doctrine="gravity"><b>Gravity</b><small>Curved shots · double battery charge</small></button><button role="radio" data-doctrine="elastic"><b>Elastic</b><small>Faster wall bounces · pulse every 8s</small></button></div>
+    <button id="prestige-button" class="btn gold">Collapse &amp; reincorporate <span>${fmt(PRESTIGE_COST)} e</span></button>
+   </div>
+   <div id="upgrades"></div>
+   <div id="owned" class="owned"></div>
+  </div>
+  <div id="engineer" class="pane" data-pane="plant" role="tabpanel">
+   <header class="pane-head"><h2>Rally engineering</h2><span>Flagship routing</span></header>
+   <div class="module-slots"></div>
+   <p class="note">Tap a slot to swap its module. Each module fires once per crossing.</p>
+   <h3 class="section-label">Intensity <span id="risk-label"></span></h3>
+   <div id="risk" class="seg" role="radiogroup" aria-label="Rally intensity">${['Steady','Boosted','Volatile'].map((n,i)=>`<button role="radio" data-risk="${i}"><b>${n}</b><small>${['×1','×1.8','×2.6'][i]} yield</small></button>`).join('')}</div>
+   <p class="note">Hot rallies trip the plant: balls slow down and half the stored charge vents.</p>
+   <h3 class="section-label">Operations</h3>
+   <div class="stats"><div class="stat"><b id="controller-level">0/2</b><span>Controller</span></div><div class="stat"><b id="rescues">0</b><span>Rail rescues</span></div><div class="stat"><b id="trips">0</b><span>Thermal trips</span></div></div>
+   <p class="note">Batteries straighten shots and store energy. Coolers calm hot rallies. Accelerators feed fast battery crossings; splitters trade extra balls for heat. Safety rails rescue misses for only 1 e.</p>
+  </div>
+  <div id="network" class="pane" data-pane="grid" role="tabpanel">
+   <header class="pane-head"><h2>The court network</h2><span>More real estate</span></header>
+   <p id="network-summary"></p>
+   <div id="annexes"></div>
+   <button id="build-annex" class="build-annex"></button>
+   <p class="note">Steady annexes cool the flagship by 2%/s each. Surge annexes add 20% to flagship battery yield. Every annex earns energy from its own live rally.</p>
+  </div>
+ </section>
+ <div class="console">
+  <p class="control-hint"><span class="touch">Drag across the court to move your paddle</span><span class="mouse"><kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> or the mouse to move · <kbd>Space</kbd> pause</span></p>
+  <div class="gauge"><span class="gauge-label">HEAT <b id="heat-text">0%</b></span><span class="meter"><i id="heat-fill"></i></span><small id="charge-text"></small></div>
+  <button id="manual" class="btn ghost"></button>
+  <button id="pulse" class="pulse-btn" aria-label="Rally pulse"><span class="ring"></span>${svg(icon.pulse)}<b id="pulse-label">Pulse</b><kbd>E</kbd></button>
+ </div>
+ <nav class="tabs" role="tablist" aria-label="Operations">
+  <button role="tab" data-tab="shop">${svg(icon.shop)}<span>Acquire</span><i id="badge-shop" class="badge" hidden></i></button>
+  <button role="tab" data-tab="plant">${svg(icon.bolt)}<span>Plant</span></button>
+  <button role="tab" data-tab="grid">${svg(icon.grid)}<span>Grid</span><i id="badge-grid" class="badge dot" hidden></i></button>
+ </nav>
+</div>
+<div class="title">
+ <div class="title-card">
+  <div class="logo">${svg(icon.mark)}</div>
+  <h1>PONG<small>Hostile takeover</small></h1>
+  <p class="tagline">First, return the ball.<br><em>Then, own the game.</em></p>
+  <button id="start" class="btn primary big"></button>
+  <button id="title-menu" class="link">Demo shortcuts</button>
+  <small class="title-foot">An incremental act of corporate aggression</small>
+ </div>
+</div>
+<div id="toast" role="status"></div>
+<dialog id="menu" aria-labelledby="menu-title">
+ <h2 id="menu-title">Paused</h2>
+ <button id="resume" class="btn primary" autofocus>${svg(icon.play)}<span id="resume-label">Resume</span></button>
+ <button id="restart" class="btn ghost">${svg(icon.restart)}Re-serve flagship</button>
+ <section class="menu-section"><h3 class="section-label">Controls</h3><ul class="controls">
+  <li><span>Move paddle</span><span><kbd>W</kbd><kbd>S</kbd> <kbd>↑</kbd><kbd>↓</kbd> mouse or drag</span></li>
+  <li><span>Upright court</span><span><kbd>A</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd></span></li>
+  <li><span>Rally pulse</span><kbd>E</kbd></li>
+  <li><span>Re-serve</span><kbd>R</kbd></li>
+  <li><span>Pause</span><span><kbd>Space</kbd> <kbd>Esc</kbd></span></li>
+ </ul></section>
+ <section class="menu-section"><h3 class="section-label">Demo shortcuts <span>Progression spoilers</span></h3><div class="demo-grid"><button data-jump="0">Rally +120e</button><button data-jump="1">Power plant</button><button data-jump="3">Full grid</button><button data-jump="2">Orbit</button></div></section>
+ <footer><span id="save-status">● Saved on this browser</span><button id="reset" class="link">Reset save</button></footer>
+</dialog>
+<dialog id="reset-dialog"><h2>Erase the acquisition?</h2><p>This clears all local energy, upgrades and physics modifiers.</p><div class="dialog-actions"><button id="cancel-reset" class="btn ghost">Keep playing</button><button id="confirm-reset" class="btn danger">Reset everything</button></div></dialog>`;
+
+const canvas=$<HTMLCanvasElement>('#game'),arena=$('#arena'),courtBox=$('#court'),energyEl=$('#energy');
+const menu=$<HTMLDialogElement>('#menu'),resetDialog=$<HTMLDialogElement>('#reset-dialog'),pulseBtn=$<HTMLButtonElement>('#pulse');
+const wideLayout=matchMedia('(orientation: landscape) and (min-width: 640px)');
+const demoSave=initial(),attract=createCourt(demoSave);
+let court=createCourt(save),annexCourts=save.annexes.map(()=>createCourt(save));
+let started=false,paused=false,manual=false,sound=false,target=H/2,last=0,shake=0,shown=save.energy,announceTimer=0,toastTimer=0;
+let tab:Tab='shop',sheetOpen=false,charter:Doctrine=save.doctrine;
+let mainView:View={rot:false,k:1,dpr:1,w:W,h:H};
+let earnings:{t:number;n:number}[]=[];
+let floats:{x:number;y:number;text:string;life:number;color:string}[]=[];
+let sparks:{x:number;y:number;vx:number;vy:number;life:number}[]=[];
+const keys=new Set<string>();
+let audio:AudioContext|undefined;
+
+const htmlCache=new WeakMap<Element,string>();
+function setHTML(selector:string,html:string){const el=$(selector);if(htmlCache.get(el)!==html){el.innerHTML=html;htmlCache.set(el,html);}}
+function setText(selector:string,text:string){const el=$(selector);if(el.textContent!==text)el.textContent=text;}
+function tone(freq:number,duration=.1,type:OscillatorType='sine',volume=.025){if(!sound)return;audio??=new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.connect(g);g.connect(audio.destination);o.frequency.value=freq;g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.start();o.stop(audio.currentTime+duration);}
+function toast(text:string){const el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el.classList.remove('show'),2800);}
+function replay(el:HTMLElement,className:string){el.classList.remove(className);void el.offsetWidth;el.classList.add(className);}
+const chime=()=>{tone(660,.12);tone(990,.2);};
+const shortfall=(price:number)=>`Need ${fmt(price-save.energy)} more e`;
+function deny(el:HTMLElement|null,reason:string){tone(150,.12,'square',.015);toast(reason);if(el)replay(el,'deny');}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));$('#save-status').textContent='● Saved on this browser';}catch{$('#save-status').textContent='Storage unavailable — session only';}}
 function serve(reset=true){const previous=court;court=createCourt(save);court.record=previous.record;if(reset){annexCourts=save.annexes.map(()=>createCourt(save));earnings=[];}else{const freshBalls=court.balls;court={...previous,balls:freshBalls,combo:0};}}
-function payout(n:number){n=Math.round(n*(save.modifier?1.5:1));credit(save,n);earnings.push({t:court.time,n});}
-function announce(t:string){$('#announcement').textContent=t;announceTimer=3;}
-function upgrade(key:Upgrade){if(!buy(save,key))return;tone(660);toast(upgrades[key].name+' acquired');if(key==='balls')court.balls.push(newBall(-1));if(key==='ownership'||key==='orbit'){serve();announce(key==='orbit'?'YOU NOW OWN THE SKY':'BOTH SIDES. YOURS.');}renderUI();persist();}
+const dividend=()=>save.modifier?1.5:1;
+function payout(n:number){n=Math.round(n*dividend());credit(save,n);earnings.push({t:court.time,n});}
+function announce(text:string){const el=$('#announcement');el.textContent=text;replay(el,'pop');announceTimer=2.6;}
+const paddleSize=()=>88+save.levels.size*24;
+
+function goal():{title:string;cost:number;tab:Tab}{
+ const next=(k:Upgrade)=>({title:upgrades[k].name,cost:cost(save,k),tab:'shop' as Tab});
+ if(!save.levels.auto)return next('auto');if(!save.levels.ownership)return next('ownership');if(!save.levels.servo)return next('servo');
+ if(save.annexes.length<2)return {title:`Build annex ${save.annexes.length+1}`,cost:annexCost(save),tab:'grid'};
+ if(save.stage<2)return next('orbit');
+ return {title:'Reincorporate',cost:PRESTIGE_COST,tab:'shop'};
+}
+
+function upgrade(key:Upgrade,el:HTMLElement){
+ if(!available(save,key)){deny(el,lockReason(key));return;}
+ if(!buy(save,key)){deny(el,shortfall(cost(save,key)));return;}
+ chime();toast(key==='ownership'?'Hostile takeover acquired · Plant & Grid unlocked':`${upgrades[key].name} acquired`);
+ if(key==='balls')court.balls.push(newBall(-1));
+ if(key==='ownership'||key==='orbit'){serve();announce(key==='orbit'?'YOU NOW OWN THE SKY':'BOTH SIDES. YOURS.');}
+ renderUI();persist();
+}
+
+function syncTabs(){
+ const unlocked=save.stage>0;
+ for(const t of ['plant','grid'] as const){$(`[data-tab="${t}"]`).hidden=!unlocked;$(`[data-pane="${t}"]`).hidden=!unlocked;}
+ if(!unlocked)tab='shop';
+ app.dataset.panel=tab;app.dataset.sheet=sheetOpen?'open':'closed';
+ for(const b of document.querySelectorAll<HTMLElement>('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===tab&&(wideLayout.matches||sheetOpen)));
+}
+function openTab(t:Tab,toggle=true){if(toggle&&!wideLayout.matches&&sheetOpen&&tab===t)sheetOpen=false;else{tab=t;sheetOpen=true;}syncTabs();}
+function closeSheet(){if(!sheetOpen)return;sheetOpen=false;syncTabs();}
+
 function renderUI(){
- $('#energy').textContent=Math.floor(save.energy).toLocaleString();$('#arena-title').textContent=['PUBLIC COURT','CLOSED-LOOP POWER PLANT','ORBITAL MONOPOLY'][save.stage];$('#mode-label').textContent=save.modifier?(save.doctrine==='gravity'?' / GRAVITY DIVIDEND':' / ELASTIC DIVIDEND'):save.levels.auto?' / AUTONOMOUS':' / MANUAL';
- document.querySelectorAll('[data-stage]').forEach(e=>e.classList.toggle('active',Number((e as HTMLElement).dataset.stage)===save.stage));
- $('#status').innerHTML=save.stage===2?'Orbital <small>assets</small>':save.stage===1?'Enclosed <small>circuit</small>':save.levels.auto?'Autonomous <small>rally</small>':'Manual <small>operation</small>';
- $('#goal-number').textContent=`0${save.stage+1}`;$('#goal').textContent=nextObjective(save);
- const milestones=[!!save.levels.auto,!!save.levels.ownership,!!save.levels.servo,save.annexes.length>0,save.annexes.length>1,save.stage===2];setHTML('#milestones',milestones.map((done,i)=>`<span class="${done?'complete':''}" title="${['Automation','Ownership','Prediction','First annex','Second annex','Orbit'][i]}"></span>`).join(''));
- const targetCost=!save.levels.auto?85:!save.levels.ownership?240:!save.levels.servo?180:save.annexes.length<2?annexCost(save):save.stage<2?24000:12000;
- setHTML('#goal-progress',`<progress value="${Math.min(targetCost,Math.floor(save.energy))}" max="${targetCost}"></progress>${Math.min(targetCost,Math.floor(save.energy)).toLocaleString()} / ${targetCost.toLocaleString()} e · ${milestones.filter(Boolean).length}/6 acquisitions`);
- $('#automation').style.display=save.levels.auto?'flex':'none';$('#network').style.display=save.stage>0?'block':'none';
- $('#automation-readout').textContent=`Controller ${save.levels.servo}/2 · ${court.rescues} rail rescues · ${court.trips} thermal trips`;
- $('#pulse').textContent=court.cooldown>0?`Pulse ready in ${Math.ceil(court.cooldown)}s`:'Rally pulse [E]';$('#pulse').toggleAttribute('disabled',court.cooldown>0||!started||paused);
- $('#manual').textContent=manual?'Return to automation':'Take control · ×1.5';
- renderNetwork();
- $('#engineer').style.display=save.stage>0?'block':'none';$('#prestige').style.display=save.stage===2?'block':'none';$('#prestige-button').toggleAttribute('disabled',save.energy<12000);
- $('#risk-label').textContent=['Steady · baseline yield','Boosted · ×1.8 yield','Volatile · ×2.6 yield'][save.risk];$<HTMLInputElement>('#risk').value=String(save.risk);
- setHTML('#upgrades',(Object.keys(upgrades) as Upgrade[]).map(k=>{const u=upgrades[k],max=save.levels[k]>=u.max;return `<button class="upgrade ${max?'owned':''}" data-buy="${k}" ${!available(save,k)||save.energy<cost(save,k)?'disabled':''}><span class="upgrade-icon">${({size:'↕',spin:'〰',balls:'⠿',auto:'⌁',ownership:'⊞',servo:'⌖',orbit:'◎'})[k]}</span><span><b>${u.name} ${u.max>1?`<small>${save.levels[k]}/${u.max}</small>`:''}</b><small>${u.description}</small></span><strong>${max?'✓':cost(save,k)+'<small> e</small>'}</strong></button>`;}).join(''));
- setHTML('.module-slots',save.modules.map((m,i)=>`<button data-slot="${i}" style="--module:${colors[m]}"><small>0${i+1}</small><b>${m==='battery'?'▥':m==='accelerator'?'»':m==='cooler'?'❄':'⋈'} ${m}</b><span>Cycle module ↻</span></button>`).join(''));
- $('#income-caption').textContent=save.modifier?`${save.doctrine==='gravity'?'Gravity':'Elastic'} charter · ×1.5 all income`:'Every return is an acquisition.';
+ const auto=!!save.levels.auto;
+ app.dataset.stage=String(save.stage);app.dataset.auto=String(auto);app.dataset.manual=String(manual);
+ setText('#arena-title',['PUBLIC COURT','CLOSED-LOOP POWER PLANT','ORBITAL MONOPOLY'][save.stage]);
+ setText('#mode-label',save.modifier?(save.doctrine==='gravity'?'· GRAVITY DIVIDEND':'· ELASTIC DIVIDEND'):auto?'· AUTONOMOUS':'· MANUAL');
+ const g=goal(),have=Math.min(g.cost,Math.floor(save.energy));
+ setText('#goal-title',g.title);setText('#goal-progress',`${fmt(have)} / ${fmt(g.cost)} e`);setText('#goal',nextObjective(save));
+ $('#goal-fill').style.width=`${have/g.cost*100}%`;$('#objective').classList.toggle('ready',have>=g.cost);
+ const milestones=[auto,!!save.levels.ownership,!!save.levels.servo,save.annexes.length>0,save.annexes.length>1,save.stage===2];
+ setHTML('#milestones',milestones.map((done,i)=>`<i class="${done?'on':''}" title="${['Automation','Ownership','Prediction','First annex','Second annex','Orbit'][i]}"></i>`).join(''));
+ setHTML('#manual',manual?`${svg(icon.auto)}<span>Back to autopilot</span>`:`${svg(icon.manual)}<span>Take control <small>×1.5</small></span>`);
+ setHTML('#start',save.total>0?`Continue <small>${fmt(save.energy)} e</small>`:'Start the rally');
+ renderShop();renderPlant();renderNetwork();syncTabs();
 }
-$('#upgrades').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-buy]');if(b)upgrade(b.dataset.buy as Upgrade);};
-$('.module-slots').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-slot]');if(!b)return;const i=Number(b.dataset.slot),types:Module[]=['battery','accelerator','splitter','cooler'];save.modules[i]=types[(types.indexOf(save.modules[i])+1)%types.length];renderUI();persist();};
-$('#risk').oninput=e=>{save.risk=Number((e.target as HTMLInputElement).value);renderUI();persist();};
-function begin(){started=true;paused=false;$('#pause').textContent='Ⅱ Pause';$('#start').style.display='none';canvas.focus();if(!court.balls.length)serve();}
-$('#start').onclick=begin;
-function pause(){if(!started)return;paused=!paused;$('#pause').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#announcement').textContent=paused?'OPERATIONS PAUSED':'';}
-$('#pause').onclick=pause;$('#restart').onclick=()=>{serve(false);begin();announce('NEW RALLY');};
-$('#sound').onclick=()=>{sound=!sound;$('#sound').textContent=sound?'Sound on':'Sound off';if(sound)tone(440);};
-for(const b of document.querySelectorAll<HTMLElement>('[data-jump]'))b.onclick=()=>{const grid=b.dataset.jump==='3';jump(save,grid?1:Number(b.dataset.jump) as Stage);if(grid){save.annexes=['steady','surge'];save.energy=26000;save.levels.servo=1;}serve();begin();renderUI();persist();announce(['BACK TO THE RALLY','INSTALLATION ACQUIRED','WELCOME TO THE ORBIT'][save.stage]);};
-$('#prestige-button').onclick=()=>{const next=prestige(save,$<HTMLSelectElement>('#doctrine').value as Doctrine);if(!next)return;save=next;manual=false;serve();begin();renderUI();persist();announce(`${save.doctrine.toUpperCase()} IS NOW A COMPANY ASSET`);toast('New charter acquired. Your next company starts with different physics.');};
-$('#reset').onclick=()=>$<HTMLDialogElement>('#reset-dialog').showModal();$('#cancel-reset').onclick=()=>$<HTMLDialogElement>('#reset-dialog').close();$('#confirm-reset').onclick=()=>{save=initial();serve();started=false;paused=false;$('#start').style.display='block';$('#pause').textContent='Ⅱ Pause';$('#announcement').textContent='';court.record=0;earnings=[];manual=false;renderUI();persist();$<HTMLDialogElement>('#reset-dialog').close();};
-canvas.onpointermove=e=>{target=(e.clientY-canvas.getBoundingClientRect().top)/canvas.getBoundingClientRect().height*H;};canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);target=(e.clientY-canvas.getBoundingClientRect().top)/canvas.getBoundingClientRect().height*H;if(!started)begin();};
-window.addEventListener('keydown',e=>{if((e.target as HTMLElement).matches('input,button,dialog *'))return;if(['ArrowUp','ArrowDown',' ','w','s','W','S','r','R','e','E'].includes(e.key)){e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' ')pause();if(e.key.toLowerCase()==='e')activatePulse();if(e.key.toLowerCase()==='r'){serve(false);begin();}}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();if(started&&!paused)pause();});
-function activatePulse(){if(!started||paused)return;if(pulse(court,save,payout)){announce('RALLY PULSE · FIVE SECONDS OF ×1.6 RETURNS');renderUI();}}
-$('#pulse').onclick=activatePulse;
-$('#manual').onclick=()=>{manual=!manual;target=court.left;renderUI();canvas.focus();};
-$('#build-annex').onclick=()=>{if(!buyAnnex(save))return;annexCourts.push(createCourt(save));renderUI();persist();announce('ANOTHER COURT. ANOTHER REVENUE STREAM.');};
-$('#annexes').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-build]');if(!b)return;const i=Number(b.dataset.build);save.annexes[i]=save.annexes[i]==='steady'?'surge':'steady';renderUI();persist();};
+function renderShop(){
+ const all=Object.keys(upgrades) as Upgrade[],maxed=(k:Upgrade)=>save.levels[k]>=upgrades[k].max;
+ setHTML('#upgrades',all.filter(k=>!maxed(k)).map(k=>{const u=upgrades[k],open=available(save,k);return `<button class="item" data-buy="${k}"><span class="item-icon">${svg(icon[k])}</span><span class="item-body"><span class="item-name">${u.name}${u.max>1?`<span class="pips">${Array.from({length:u.max},(_,i)=>`<i class="${i<save.levels[k]?'on':''}"></i>`).join('')}</span>`:''}</span><span class="item-desc">${open?u.description:lockReason(k)}</span></span><span class="price">${open?`<b>${fmt(cost(save,k))}</b><small>e</small>`:svg(icon.lock)}</span><span class="fill"></span></button>`;}).join(''));
+ const owned=all.filter(maxed);
+ setHTML('#owned',owned.length?`<span class="owned-label">Acquired</span>${owned.map(k=>`<span class="chip">${svg(icon.check)}${upgrades[k].name}</span>`).join('')}`:'');
+ for(const el of document.querySelectorAll<HTMLElement>('[data-buy]')){const k=el.dataset.buy as Upgrade,open=available(save,k),c=cost(save,k),ready=open&&save.energy>=c;el.classList.toggle('ready',ready);el.classList.toggle('locked',!open);el.setAttribute('aria-disabled',String(!ready));el.style.setProperty('--p',open?String(Math.min(1,save.energy/c)):'0');}
+ const affordable=all.filter(k=>available(save,k)&&save.energy>=cost(save,k)).length,badge=$('#badge-shop');
+ badge.hidden=!affordable;badge.textContent=String(affordable);
+ $('#prestige').hidden=save.stage!==2;$<HTMLButtonElement>('#prestige-button').disabled=save.energy<PRESTIGE_COST;
+ for(const b of document.querySelectorAll<HTMLElement>('[data-doctrine]'))b.setAttribute('aria-checked',String(b.dataset.doctrine===charter));
+}
+function renderPlant(){
+ setHTML('.module-slots',save.modules.map((m,i)=>`<button class="slot" data-slot="${i}" style="--c:${colors[m]}"><span class="slot-n">0${i+1}</span>${svg(icon[m])}<b>${m}</b><small>${moduleInfo[m]}</small></button>`).join(''));
+ for(const b of document.querySelectorAll<HTMLElement>('[data-risk]'))b.setAttribute('aria-checked',String(Number(b.dataset.risk)===save.risk));
+ setText('#risk-label',['Steady · baseline yield','Boosted · ×1.8 yield','Volatile · ×2.6 yield'][save.risk]);
+ setText('#controller-level',`${save.levels.servo}/2`);setText('#rescues',String(court.rescues));setText('#trips',String(court.trips));
+}
 function renderNetwork(){
- setHTML('#annexes',save.annexes.map((build,i)=>`<article class="annex"><div><b>ANNEX 0${i+1}</b><button data-build="${i}" class="quiet">${build==='steady'?'Steady → switch to surge':'Surge → switch to steady'}</button></div><canvas id="annex-${i}" width="1000" height="570" aria-label="Annex ${i+1} live automated Pong rally"></canvas><p>${builds[build].description}</p><small id="annex-output-${i}"></small></article>`).join(''));
- $('#build-annex').textContent=save.annexes.length<2?`Build annex ${save.annexes.length+1} · ${annexCost(save)} e`:'Three-court grid complete';$('#build-annex').toggleAttribute('disabled',save.energy<annexCost(save));
- $('#network-summary').textContent=`${1+save.annexes.length}/3 courts · flagship cooling ${save.annexes.filter(b=>b==='steady').length*2}%/s · battery dividend +${save.annexes.filter(b=>b==='surge').length*20}%`;
- annexCourts.forEach((c,i)=>{const el=document.querySelector(`#annex-output-${i}`);if(el)el.textContent=`${(c.earned/Math.max(1,c.time)*(save.modifier?1.5:1)).toFixed(1)} e/s average · ${c.rescues} rescues · ${c.trips} trips`;});
+ setHTML('#annexes',save.annexes.map((_,i)=>`<article class="annex"><header><b>Annex 0${i+1}</b><span class="seg small">${(['steady','surge'] as Build[]).map(v=>`<button data-build="${i}" data-value="${v}">${v}</button>`).join('')}</span></header><canvas id="annex-${i}" aria-label="Annex ${i+1} live automated Pong rally"></canvas><p id="annex-desc-${i}"></p><footer><span class="meter"><i id="annex-heat-${i}"></i></span><small id="annex-output-${i}"></small></footer></article>`).join(''));
+ save.annexes.forEach((b,i)=>{for(const btn of document.querySelectorAll<HTMLElement>(`[data-build="${i}"]`))btn.setAttribute('aria-pressed',String(btn.dataset.value===b));setText(`#annex-desc-${i}`,builds[b].description);});
+ annexCourts.forEach((c,i)=>{if(!document.getElementById(`annex-output-${i}`))return;setText(`#annex-output-${i}`,`${(c.earned/Math.max(1,c.time)*dividend()).toFixed(1)} e/s average · ${c.rescues} rescues · ${c.trips} trips`);$(`#annex-heat-${i}`).style.width=`${c.heat*100}%`;});
+ const full=save.annexes.length>=2,price=annexCost(save),ready=!full&&save.energy>=price,build=$('#build-annex');
+ setHTML('#build-annex',full?`${svg(icon.check)}<span>Three-court grid complete</span>`:`${svg(icon.plus)}<span>Build annex ${save.annexes.length+1}</span><b>${fmt(price)} e</b><span class="fill"></span>`);
+ build.classList.toggle('ready',ready);build.classList.toggle('complete',full);build.setAttribute('aria-disabled',String(!ready));build.style.setProperty('--p',full?'0':String(Math.min(1,save.energy/price)));
+ $('#badge-grid').hidden=!(save.stage>0&&ready);
+ setText('#network-summary',`${1+save.annexes.length}/3 courts · flagship cooling ${save.annexes.filter(b=>b==='steady').length*2}%/s · battery dividend +${save.annexes.filter(b=>b==='surge').length*20}%`);
 }
+/** Per-frame readouts that should move smoothly. */
+function renderLive(dt:number){
+ shown=Math.abs(save.energy-shown)<1?save.energy:shown+(save.energy-shown)*Math.min(1,dt*12);
+ const energy=fmt(shown);if(energyEl.textContent!==energy)energyEl.textContent=energy;
+ const max=save.modifier&&save.doctrine==='elastic'?8:16;
+ pulseBtn.style.setProperty('--cd',(court.cooldown/max).toFixed(3));pulseBtn.disabled=court.cooldown>0||!started||paused;
+ setText('#pulse-label',court.cooldown>0?`${Math.ceil(court.cooldown)}s`:'Pulse');
+ if(save.stage>0){$('#heat-fill').style.width=`${court.heat*100}%`;$('.gauge').classList.toggle('hot',court.heat>.7);setText('#heat-text',`${Math.round(court.heat*100)}%`);setText('#charge-text',`STORED ${Math.floor(court.charge)} e · PAYS IN ${6-Math.floor(court.time%6)}s`);}
+}
+function renderStats(){
+ earnings=earnings.filter(e=>court.time-e.t<8);
+ setText('#output',`+${(earnings.reduce((n,e)=>n+e.n,0)/8).toFixed(1)} e/s${save.modifier?` · ${save.doctrine} ×1.5`:''}`);
+ setText('#rally','RALLY '+String(court.combo).padStart(2,'0'));setText('#record','BEST '+court.record);
+}
+
+$('#upgrades').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-buy]');if(b)upgrade(b.dataset.buy as Upgrade,b);};
+$('.module-slots').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-slot]');if(!b)return;const i=Number(b.dataset.slot),types:Module[]=['battery','accelerator','splitter','cooler'];save.modules[i]=types[(types.indexOf(save.modules[i])+1)%types.length];tone(520,.06);renderUI();persist();};
+$('#risk').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-risk]');if(!b)return;save.risk=Number(b.dataset.risk);renderUI();persist();};
+$('#annexes').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-build]');if(!b)return;save.annexes[Number(b.dataset.build)]=b.dataset.value as Build;renderUI();persist();};
+$('#build-annex').onclick=()=>{if(save.annexes.length>=2)return;if(!buyAnnex(save)){deny($('#build-annex'),shortfall(annexCost(save)));return;}annexCourts.push(createCourt(save));chime();renderUI();persist();announce('ANOTHER COURT. ANOTHER REVENUE STREAM.');};
+$('.charters').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-doctrine]');if(!b)return;charter=b.dataset.doctrine as Doctrine;renderUI();};
+$('#prestige-button').onclick=()=>{const next=prestige(save,charter);if(!next)return;save=next;manual=false;serve();begin();renderUI();persist();announce(`${save.doctrine.toUpperCase()} IS NOW A COMPANY ASSET`);toast('New charter acquired. Your next company starts with different physics.');};
+$('.tabs').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-tab]');if(b)openTab(b.dataset.tab as Tab);};
+$('#close-sheet').onclick=closeSheet;
+$('#objective').onclick=()=>openTab(goal().tab,false);
+wideLayout.addEventListener('change',syncTabs);
+
+function begin(){started=true;paused=false;app.dataset.started='';if(menu.open)menu.close();if(!court.balls.length)serve();canvas.focus({preventScroll:true});}
+function openMenu(){setText('#menu-title',started?'Paused':'Menu');setText('#resume-label',started?'Resume':'Play');if(!menu.open)menu.showModal();}
+function setPaused(p:boolean){if(!started)return;paused=p;keys.clear();if(p)openMenu();else if(menu.open)menu.close();}
+menu.addEventListener('close',()=>{paused=false;});
+$('#start').onclick=begin;
+$('#pause').onclick=()=>started?setPaused(true):openMenu();
+$('#title-menu').onclick=openMenu;
+$('#resume').onclick=()=>started?setPaused(false):begin();
+$('#restart').onclick=()=>{serve(false);begin();announce('NEW RALLY');};
+$('#sound').onclick=()=>{sound=!sound;setHTML('#sound',svg(sound?icon.soundOn:icon.soundOff));$('#sound').setAttribute('aria-pressed',String(sound));if(sound)tone(440);};
+for(const b of document.querySelectorAll<HTMLElement>('[data-jump]'))b.onclick=()=>{const grid=b.dataset.jump==='3';jump(save,grid?1:Number(b.dataset.jump) as Stage);if(grid){save.annexes=['steady','surge'];save.energy=26000;save.levels.servo=1;}serve();begin();renderUI();persist();announce(['BACK TO THE RALLY','INSTALLATION ACQUIRED','WELCOME TO THE ORBIT'][save.stage]);};
+$('#reset').onclick=()=>resetDialog.showModal();
+$('#cancel-reset').onclick=()=>resetDialog.close();
+$('#confirm-reset').onclick=()=>{save=initial();charter=save.doctrine;serve();court.record=0;started=false;paused=false;manual=false;shown=0;earnings=[];floats=[];sparks=[];tab='shop';sheetOpen=false;delete app.dataset.started;$('#announcement').textContent='';resetDialog.close();menu.close();renderUI();renderStats();persist();};
+
+function aim(e:PointerEvent){const r=canvas.getBoundingClientRect();target=mainView.rot?(e.clientX-r.left)/r.width*H:(e.clientY-r.top)/r.height*H;}
+courtBox.onpointermove=aim;
+courtBox.onpointerdown=e=>{if(!wideLayout.matches)closeSheet();courtBox.setPointerCapture(e.pointerId);aim(e);};
+const moveKeys=['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'];
+window.addEventListener('keydown',e=>{
+ const el=e.target as HTMLElement,key=e.key.toLowerCase();
+ if(el.closest('dialog')||el.matches('input,select,textarea'))return;
+ if((key===' '||key==='enter')&&el.matches('button'))return;
+ if(moveKeys.includes(key)){e.preventDefault();keys.add(key);return;}
+ if(e.repeat)return;
+ if(key==='escape'){if(sheetOpen&&!wideLayout.matches)closeSheet();else setPaused(true);}
+ else if(key===' '){e.preventDefault();if(started)setPaused(!paused);else begin();}
+ else if(key==='e')activatePulse();
+ else if(key==='r'){serve(false);begin();}
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{keys.clear();if(started&&!paused)setPaused(true);});
+function activatePulse(){if(!started||paused)return;if(pulse(court,save,payout)){announce('RALLY PULSE · ×1.6 FOR 5s');tone(520,.25,'triangle');tone(780,.3,'triangle');renderUI();}}
+pulseBtn.onclick=activatePulse;
+$('#manual').onclick=()=>{manual=!manual;target=court.left;renderUI();canvas.focus({preventScroll:true});};
+
+function onHit(b:Ball,n:number){
+ tone(240+court.combo%12*35);
+ floats.push({x:b.x,y:b.y,text:`+${Math.round(n*dividend())}`,life:1,color:LIME});
+ for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,speed=80+Math.random()*180;sparks.push({x:b.x,y:b.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:.5});}
+ if(floats.length>24)floats.shift();if(sparks.length>140)sparks.splice(0,sparks.length-140);
+}
+function onRescue(b:Ball){tone(130,.08,'triangle');floats.push({x:b.x,y:b.y,text:'+1 rail',life:1,color:RED});}
 function update(dt:number){
- announceTimer-=dt;if(announceTimer<=0)$('#announcement').textContent='';
- if(keys.has('w')||keys.has('arrowup'))target=court.left-700*dt;else if(keys.has('s')||keys.has('arrowdown'))target=court.left+700*dt;
- stepCourt(court,save,{stage:save.stage,modules:save.modules,risk:save.risk,manual:!save.levels.auto||manual,target,cooling:save.annexes.filter(b=>b==='steady').length*.02,batteryBonus:1+save.annexes.filter(b=>b==='surge').length*.2},dt,{pay:payout,hit:()=>tone(240+court.combo%12*35),notice:announce});
+ const dir=(['w','a','arrowup','arrowleft'].some(k=>keys.has(k))?-1:0)+(['s','d','arrowdown','arrowright'].some(k=>keys.has(k))?1:0);
+ if(dir)target=court.left+dir*700*dt;
+ const trips=court.trips;
+ stepCourt(court,save,{stage:save.stage,modules:save.modules,risk:save.risk,manual:!save.levels.auto||manual,target,cooling:save.annexes.filter(b=>b==='steady').length*.02,batteryBonus:1+save.annexes.filter(b=>b==='surge').length*.2},dt,{pay:payout,hit:onHit,rescue:onRescue,notice:announce});
+ if(court.trips>trips){shake=.5;tone(110,.3,'sawtooth',.02);}
  annexCourts.forEach((c,i)=>{const build=builds[save.annexes[i]];stepCourt(c,save,{stage:1,modules:build.modules,risk:build.risk,manual:false,target:285,cooling:0,batteryBonus:1},dt,{pay:payout});});
+ shake=Math.max(0,shake-dt);announceTimer-=dt;if(announceTimer<=0)$('#announcement').textContent='';
+ for(const f of floats)f.life-=dt*1.1;floats=floats.filter(f=>f.life>0);
+ for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*2;}sparks=sparks.filter(p=>p.life>0);
 }
-function drawArena(ctx:CanvasRenderingContext2D,court:Court,stage:Stage,modules:Module[]){const {balls,left,right,heat,charge,time:clock}=court;ctx.clearRect(0,0,W,H);ctx.save();if(shake)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);ctx.fillStyle='#0c1317';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#1b282e';ctx.lineWidth=1;
- for(let x=20;x<W;x+=40)for(let y=20;y<H;y+=40){ctx.fillStyle='#233136';ctx.fillRect(x,y,1.2,1.2);}
- if(stage===2){ctx.save();ctx.translate(500,285);ctx.rotate(clock*.08);for(let r=245;r<=265;r+=10){ctx.strokeStyle=r===255?'#364b48':'#202e33';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();}ctx.setLineDash([4,12]);ctx.beginPath();ctx.arc(0,0,170,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);for(const b of balls){const a=Math.atan2(b.y-285,b.x-500)-clock*.08;ctx.strokeStyle='#c4f795';ctx.lineWidth=9;ctx.beginPath();ctx.arc(0,0,238,a-.19,a+.19);ctx.stroke();}ctx.restore();ctx.fillStyle='#0c1317';ctx.beginPath();ctx.arc(500,285,47,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#719d77';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#a2cb89';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText('HT INDUSTRIES',500,282);ctx.fillText('EARTH ASSET',500,299);
- }else{ctx.strokeStyle='#34434a';ctx.setLineDash([5,10]);ctx.beginPath();ctx.moveTo(500,24);ctx.lineTo(500,H-24);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle=stage===1?'#6a8e78':'#314047';ctx.strokeRect(28,16,W-56,H-32);const ph=88+save.levels.size*24;ctx.shadowColor='#b9f590';ctx.shadowBlur=18;ctx.fillStyle='#c4f795';ctx.fillRect(36,left-ph/2,10,ph);ctx.shadowBlur=0;ctx.fillStyle=stage===1?'#c4f795':'#adbdc3';ctx.fillRect(W-46,right-56,10,112);if(stage===1){ctx.fillStyle='#b3f48a33';ctx.fillRect(30,18,5,H-36);ctx.fillRect(W-35,18,5,H-36);}}
- if(stage>0){for(let i=0;i<3;i++){const m=modules[i],x=320+i*180;ctx.fillStyle=colors[m]+'0d';ctx.strokeStyle=colors[m]+'66';ctx.lineWidth=1;ctx.fillRect(x-22,181,44,208);ctx.strokeRect(x-22,181,44,208);ctx.fillStyle=colors[m];ctx.font='22px monospace';ctx.textAlign='center';ctx.fillText(m==='battery'?'▥':m==='accelerator'?'»':m==='cooler'?'❄':'⋈',x,292);ctx.font='10px monospace';ctx.fillText(m.toUpperCase(),x,414);}ctx.fillStyle='#516263';ctx.fillRect(32,37,180,4);ctx.fillStyle=heat>.7?'#fa856b':'#b9f590';ctx.fillRect(32,37,180*heat,4);ctx.font='10px monospace';ctx.textAlign='left';ctx.fillStyle='#829590';ctx.fillText(`HEAT ${Math.round(heat*100)}%   /   STORED ${Math.floor(charge)} e`,32,58);ctx.textAlign='right';ctx.fillText(`DISCHARGE IN ${6-Math.floor(clock%6)}s`,968,58);}
- for(const b of balls){for(let i=0;i<b.trail.length;i++){ctx.globalAlpha=i/b.trail.length*.3;ctx.fillStyle=stage===2?'#e5c990':'#c9f6a6';ctx.beginPath();ctx.arc(b.trail[i].x,b.trail[i].y,(stage===2?8:4)*i/b.trail.length,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.shadowColor='#d4f6b9';ctx.shadowBlur=12;ctx.fillStyle=stage===2?'#e7d4ae':'#e6f8dd';ctx.beginPath();ctx.arc(b.x,b.y,stage===2?9:6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;if(stage===2){ctx.fillStyle='#ac9c80';ctx.beginPath();ctx.arc(b.x+2,b.y-2,3,0,Math.PI*2);ctx.fill();}}
- for(const p of particles){ctx.globalAlpha=p.life*2;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);}ctx.globalAlpha=1;ctx.restore();
+
+/** Size a canvas bitmap to its box, standing the court upright when that makes it meaningfully larger. */
+function fit(c:HTMLCanvasElement,boxW:number,boxH:number,canRotate:boolean):View{
+ const land=Math.min(boxW/W,boxH/H),port=Math.min(boxW/H,boxH/W),rot=canRotate&&port>land*1.15,k=Math.max(.05,rot?port:land);
+ const w=Math.max(1,Math.floor((rot?H:W)*k)),h=Math.max(1,Math.floor((rot?W:H)*k)),px=Math.min(2,window.devicePixelRatio||1),bw=Math.round(w*px),bh=Math.round(h*px);
+ if(c.width!==bw)c.width=bw;if(c.height!==bh)c.height=bh;
+ return {rot,k:w/(rot?H:W),dpr:bw/w,w,h};
 }
-function draw(){drawArena(ctx,court,save.stage,save.modules);annexCourts.forEach((c,i)=>{const canvas=document.querySelector<HTMLCanvasElement>(`#annex-${i}`);if(canvas)drawArena(canvas.getContext('2d')!,c,1,builds[save.annexes[i]].modules);});}
-let uiTimer=0,saveTimer=0;function frame(t:number){const dt=Math.min((t-last)/1000||0,.033);last=t;if(started&&!paused){update(dt);uiTimer+=dt;saveTimer+=dt;if(uiTimer>.3){renderUI();$('#rally').textContent='RALLY '+String(court.combo).padStart(2,'0');$('#record').innerHTML=court.record+' <small>returns</small>';earnings=earnings.filter(e=>court.time-e.t<8);$('#output').innerHTML=(earnings.reduce((n,e)=>n+e.n,0)/8).toFixed(1)+' <small>e/s</small>';uiTimer=0;}if(saveTimer>2){persist();saveTimer=0;}}draw();requestAnimationFrame(frame);}
-serve();renderUI();requestAnimationFrame(frame);window.addEventListener('pagehide',persist);
+new ResizeObserver(([e])=>{mainView=fit(canvas,e.contentRect.width,e.contentRect.height,true);arena.style.width=`${mainView.w}px`;arena.style.height=`${mainView.h}px`;}).observe(courtBox);
+
+function drawArena(el:HTMLCanvasElement,v:View,c:Court,stage:Stage,modules:Module[],ph:number,flagship:boolean){
+ const ctx=el.getContext('2d')!,s=v.k*v.dpr,glow=16*v.dpr*Math.min(1,v.k*1.5);
+ const at=(x:number,y:number)=>v.rot?[y*v.k,(W-x)*v.k]:[x*v.k,y*v.k];
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,el.width,el.height);
+ if(v.rot)ctx.setTransform(0,-s,s,0,0,W*s);else ctx.setTransform(s,0,0,s,0,0);
+ if(flagship&&shake)ctx.translate((Math.random()-.5)*16*shake,(Math.random()-.5)*16*shake);
+ const bg=ctx.createRadialGradient(500,285,40,500,285,620);bg.addColorStop(0,'#13222a');bg.addColorStop(1,'#0a1014');ctx.fillStyle=bg;ctx.fillRect(-20,-20,W+40,H+40);
+ ctx.fillStyle='#1e2c32';for(let x=20;x<W;x+=40)for(let y=25;y<H;y+=40)ctx.fillRect(x,y,2,2);
+ if(stage===2){
+  ctx.save();ctx.translate(500,285);ctx.rotate(c.time*.08);ctx.lineWidth=1.5;
+  for(let r=245;r<=265;r+=10){ctx.strokeStyle=r===255?'#3d5650':'#22323a';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();}
+  ctx.setLineDash([4,12]);ctx.beginPath();ctx.arc(0,0,170,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  ctx.shadowColor=LIME;ctx.shadowBlur=glow;ctx.strokeStyle=LIME;ctx.lineWidth=9;ctx.lineCap='round';
+  for(const b of c.balls){const a=Math.atan2(b.y-285,b.x-500)-c.time*.08;ctx.beginPath();ctx.arc(0,0,238,a-.19,a+.19);ctx.stroke();}
+  ctx.restore();
+  const earth=ctx.createRadialGradient(485,270,6,500,285,47);earth.addColorStop(0,'#2d5a55');earth.addColorStop(1,'#0f2226');
+  ctx.fillStyle=earth;ctx.beginPath();ctx.arc(500,285,47,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#719d77';ctx.lineWidth=1.5;ctx.stroke();
+ }else{
+  ctx.strokeStyle='#2c3b42';ctx.lineWidth=2;ctx.setLineDash([10,14]);ctx.beginPath();ctx.moveTo(500,24);ctx.lineTo(500,H-24);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle=stage===1?'#4f6d5a':'#26343a';ctx.beginPath();ctx.roundRect(28,16,W-56,H-32,14);ctx.stroke();
+  if(stage===1){ctx.fillStyle='#b3f48a2e';ctx.fillRect(30,24,5,H-48);ctx.fillRect(W-35,24,5,H-48);}
+  ctx.shadowColor=LIME;ctx.shadowBlur=glow;ctx.fillStyle=LIME;ctx.beginPath();ctx.roundRect(36,c.left-ph/2,10,ph,5);ctx.fill();
+  if(stage===0){ctx.shadowColor='#adbdc3';ctx.fillStyle='#adbdc3';}
+  ctx.beginPath();ctx.roundRect(W-46,c.right-ph/2,10,ph,5);ctx.fill();ctx.shadowBlur=0;
+ }
+ if(stage>0)modules.forEach((m,i)=>{const x=320+i*180;ctx.fillStyle=colors[m]+'14';ctx.strokeStyle=colors[m]+'70';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x-22,181,44,208,10);ctx.fill();ctx.stroke();});
+ if(c.pulse>0){ctx.strokeStyle=`rgba(196,247,149,${.3+.25*Math.sin(c.time*14)})`;ctx.lineWidth=8;ctx.beginPath();ctx.roundRect(6,6,W-12,H-12,18);ctx.stroke();}
+ for(const b of c.balls){
+  const r=stage===2?9:6;
+  for(let i=0;i<b.trail.length;i++){ctx.globalAlpha=i/b.trail.length*.35;ctx.fillStyle=stage===2?'#e5c990':'#c9f6a6';ctx.beginPath();ctx.arc(b.trail[i].x,b.trail[i].y,(r-2)*i/b.trail.length,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;ctx.shadowColor='#d4f6b9';ctx.shadowBlur=glow*.8;ctx.fillStyle=stage===2?'#e7d4ae':'#eefbe6';ctx.beginPath();ctx.arc(b.x,b.y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  if(stage===2){ctx.fillStyle='#ac9c80';ctx.beginPath();ctx.arc(b.x+2,b.y-2,3,0,Math.PI*2);ctx.fill();}
+ }
+ if(flagship){ctx.fillStyle=LIME;for(const p of sparks){ctx.globalAlpha=p.life*2;ctx.fillRect(p.x-2,p.y-2,4,4);}ctx.globalAlpha=1;}
+ // Text and icons are drawn in screen space so they stay upright and legible at any scale.
+ ctx.setTransform(v.dpr,0,0,v.dpr,0,0);ctx.textBaseline='middle';
+ if(stage>0){const size=Math.max(14,Math.min(26,46*v.k));modules.forEach((m,i)=>{
+  const [sx,sy]=at(320+i*180,285);ctx.save();ctx.translate(sx-size/2,sy-size/2);ctx.scale(size/24,size/24);ctx.strokeStyle=colors[m];ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke(path2d(icon[m]));ctx.restore();
+  if(v.k>.45){const [lx,ly]=at(320+i*180,v.rot?398:414);ctx.fillStyle=colors[m];ctx.font=`700 ${Math.round(Math.min(11,Math.max(9,18*v.k)))}px ${MONO}`;ctx.textAlign=v.rot?'left':'center';ctx.fillText(m.toUpperCase(),lx,ly);}
+ });}
+ if(flagship){ctx.textAlign='center';ctx.font=`800 ${Math.round(Math.max(12,Math.min(17,28*v.k)))}px ${SANS}`;for(const f of floats){const [sx,sy]=at(f.x,f.y);ctx.globalAlpha=Math.min(1,f.life*1.6);ctx.fillStyle=f.color;ctx.fillText(f.text,sx,sy-10-(1-f.life)*36);}ctx.globalAlpha=1;}
+}
+function draw(){
+ drawArena(canvas,mainView,started?court:attract,started?save.stage:0,save.modules,started?paddleSize():88,true);
+ annexCourts.forEach((c,i)=>{const el=document.getElementById(`annex-${i}`) as HTMLCanvasElement|null,w=el?.clientWidth;if(el&&w)drawArena(el,fit(el,w,w*H/W,false),c,1,builds[save.annexes[i]].modules,paddleSize(),false);});
+}
+
+let uiTimer=0,saveTimer=0;
+function frame(t:number){
+ const dt=Math.min((t-last)/1000||0,.033);last=t;
+ if(started&&!paused){update(dt);uiTimer+=dt;saveTimer+=dt;if(uiTimer>.3){renderStats();renderUI();uiTimer=0;}if(saveTimer>2){persist();saveTimer=0;}}
+ else if(!started)stepCourt(attract,demoSave,{stage:0,modules:[],risk:0,manual:false,target:285,cooling:0,batteryBonus:1},dt,{pay:()=>{}});
+ renderLive(dt);draw();requestAnimationFrame(frame);
+}
+serve();renderUI();renderStats();requestAnimationFrame(frame);window.addEventListener('pagehide',persist);

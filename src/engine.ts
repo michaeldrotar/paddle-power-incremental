@@ -2,7 +2,7 @@ import { reward, type Save, type Module, type Stage } from './rules.ts';
 export interface Ball {x:number;y:number;vx:number;vy:number;trail:{x:number;y:number}[];ttl:number;cool:number;}
 export interface Court {balls:Ball[];left:number;right:number;target:number;combo:number;record:number;heat:number;charge:number;time:number;pulse:number;cooldown:number;trips:number;rescues:number;earned:number;flash:number;}
 export interface Config {stage:Stage;modules:Module[];risk:number;manual:boolean;target:number;cooling:number;batteryBonus:number;}
-export interface Events {pay:(n:number)=>void;hit?:()=>void;notice?:(s:string)=>void;}
+export interface Events {pay:(n:number)=>void;hit?:(b:Ball,n:number)=>void;rescue?:(b:Ball)=>void;notice?:(s:string)=>void;}
 export const colors:Record<Module,string>={battery:'#e7bd6a',accelerator:'#fa856b',splitter:'#9b9af6',cooler:'#7ed8df'};
 export function newBall(direction=1):Ball {return {x:500,y:285+(Math.random()-.5)*100,vx:direction*340,vy:(Math.random()-.5)*230,trail:[],ttl:0,cool:1};}
 export function createCourt(s:Save):Court {return {balls:Array.from({length:1+s.levels.balls},(_,i)=>newBall(i%2?-1:1)),left:285,right:285,target:285,combo:0,record:0,heat:0,charge:0,time:0,pulse:0,cooldown:0,trips:0,rescues:0,earned:0,flash:0};}
@@ -22,7 +22,7 @@ export function stepCourt(c:Court,s:Save,cfg:Config,dt:number,events:Events){
  const move=(from:number,to:number,speed:number)=>from+Math.max(-speed*dt,Math.min(speed*dt,to-from));
  c.left=move(c.left,c.target,cfg.manual?700:440+s.levels.servo*240);c.left=Math.max(ph/2+18,Math.min(552-ph/2,c.left));
  c.right=move(c.right,z?(predict?predictY(z,951):z.y):285,cfg.stage===0?420:440+s.levels.servo*240);c.right=Math.max(ph/2+18,Math.min(552-ph/2,c.right));
- const hit=(b:Ball,paddle:boolean)=>{if(paddle){c.combo++;c.record=Math.max(c.record,c.combo);pay(Math.round(reward(Math.hypot(b.vx,b.vy),cfg.risk,s.levels.spin,cfg.stage)*(c.pulse>0?1.6:1)*(cfg.manual&&s.levels.auto?1.5:1)));events.hit?.();}else{c.rescues++;c.combo=0;c.heat+=.012;pay(1);}};
+ const hit=(b:Ball,paddle:boolean)=>{if(paddle){c.combo++;c.record=Math.max(c.record,c.combo);const n=Math.round(reward(Math.hypot(b.vx,b.vy),cfg.risk,s.levels.spin,cfg.stage)*(c.pulse>0?1.6:1)*(cfg.manual&&s.levels.auto?1.5:1));pay(n);events.hit?.(b,n);}else{c.rescues++;c.combo=0;c.heat+=.012;pay(1);events.rescue?.(b);}};
  for(const b of [...c.balls]){
  b.cool-=dt;if(b.ttl>0){b.ttl-=dt;if(b.ttl<=0){c.balls.splice(c.balls.indexOf(b),1);continue;}}b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift();
  if(s.modifier&&s.doctrine==='gravity')b.vy+=Math.sin(c.time*.8)*65*dt;
