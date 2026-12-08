@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {runSimulation,SIMULATION_VERSION} from '../src/rally/simulation.ts';
+import {INTRO_RETURNS} from '../src/rally/intro.ts';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const cases=[['adaptive',21413],['balanced',21413],['greedy',21413],['adaptive',19]];
+mkdirSync('simulation-results',{recursive:true});
+const results=cases.map(([policy,seed])=>{
+ const r=runSimulation({hours:24,policy,seed});
+ const reveal=r.checkpoints.find(c=>c.label==='Partner revealed');
+ assert.ok(reveal&&reveal.state.time>280&&reveal.state.time<600&&reveal.state.intro.hits===INTRO_RETURNS,'Awakening must unfold over several minutes of successful returns');
+ assert.ok(Number.isFinite(r.state.capital)&&Number.isFinite(r.state.ball.vy));
+ assert.ok(r.takeovers>=5,'Shared generation must keep connecting new courts across a full day');
+ assert.ok(r.takeoverAt.some(t=>t>20*3600),'Court connections must continue in the last four hours');
+ assert.ok(Object.values(r.strategyCounts).every(n=>n>5),'Partners must exercise all four rhythms');
+ const end=r.samples.at(-1),earlier=r.samples.find(s=>s.time>=20*3600);
+ assert.ok(end.earned>earlier.earned+100&&end.sharedReturns>earlier.sharedReturns+100,'The late game must keep returning light and generating energy');
+ assert.ok(end.upgrades>earlier.upgrades,'Upgrade choices must continue late');
+ const rhythm=r.checkpoints.find(c=>c.label==='First shared rally')?.state.time;
+ assert.ok(rhythm>reveal.state.time&&rhythm<reveal.state.time+300,'Awakening must lead directly into sustainable shared play');
+ const filename=`24h-${policy}-${seed}.json`;writeFileSync(`simulation-results/${filename}`,JSON.stringify(r,null,2));
+ return {policy,seed,simulatedHours:24,computeSeconds:Number((r.wallMs/1000).toFixed(3)),awakeningSeconds:Math.round(reveal.state.time),sharedRallySeconds:Math.round(rhythm),assistantSeconds:Math.round(r.checkpoints.find(c=>c.label==='Assistant unlocked')?.state.time??0),circuitSeconds:Math.round(r.checkpoints.find(c=>c.label==='Closed circuit')?.state.time??0),firstLinkedSeconds:Math.round(r.takeoverAt[0]),linkedCourts:r.takeovers,sharedReturns:r.state.sharedReturns,playerPurchases:r.playerPurchases,partnerPurchases:r.enemyPurchases,lastLinkedSeconds:Math.round(r.takeoverAt.at(-1)),strategyCounts:r.strategyCounts,file:filename};
+});
+writeFileSync('simulation-results/summary.json',JSON.stringify({model:SIMULATION_VERSION,stepSeconds:1/60,meaning:'Perfect-read director with automatic purchases. Active play time; not a human playtest.',results},null,2));
+console.table(results.map(({strategyCounts,file,...r})=>r));console.log('Four 24-hour campaigns passed. Raw results, replay checkpoints and summary: simulation-results/');

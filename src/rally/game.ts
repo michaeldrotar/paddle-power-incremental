@@ -1,0 +1,412 @@
+import './game.css';
+import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, attributes, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, type Campaign, type Stat, type Style, type Policy } from './model.ts';
+import { STEP, simStep, type SimReport } from './simulation.ts';
+import { PaddleControls, movementKeys } from './controls.ts';
+import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
+import { drawCourt, journal } from './view.ts';
+import { labMarkup } from './lab-markup.ts';
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const markup = new Map<string, string>();
+const html = (selector: string, value: string) => {
+    if (markup.get(selector) !== value) {
+        const active=document.activeElement as HTMLElement|null;
+        const stat=$(selector).contains(active)?active?.dataset.stat:undefined;
+        $(selector).innerHTML = value;
+        markup.set(selector, value);
+        if(stat)($(selector).querySelector<HTMLButtonElement>(`[data-stat="${stat}"]:enabled`) ?? $(selector).querySelector<HTMLButtonElement>('button:enabled') ?? $('#workshop-close')).focus({preventScroll:true});
+    }
+};
+function load() {
+    try {
+        return parseCampaign(localStorage.getItem('hostile-rally-v4') ?? localStorage.getItem('hostile-rally-v3'));
+    }
+    catch {
+        return createCampaign();
+    }
+}
+type Screen = 'opening' | 'playing' | 'signal' | 'menu' | 'upgrades' | 'journal' | 'lab';
+let screen: Screen = 'opening';
+let menuOrigin: 'opening' | 'playing' = 'opening';
+let devMode = true;
+try { devMode = localStorage.getItem('paddle-power-dev-mode') !== 'off'; } catch {}
+let promptDevice:'keyboard'|'pointer'|'touch'=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
+const paddleInput = new PaddleControls();
+let observedRound = 0;
+let live = load(), state = live, sandbox = false, director = false, paused = false, operator = false, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
+    x: number;
+    y: number;
+}[] = [], seenReturns = 0;
+$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><button id="opening-menu" class="menu-entry" aria-label="Open menu">Menu<small data-dev-label>Dev mode on</small></button><div><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header><span class="wordmark">PADDLE POWER<span>INCREMENTAL</span></span><div class="score" aria-label="Shared rally returns"><b id="player-score">0</b><span>returns</span></div><button id="menu-open" class="menu-entry" aria-label="Open menu"><span aria-hidden="true">Ⅱ</span><small data-dev-label>Dev mode on</small></button></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
+<section class="arena"><canvas id="rally-canvas" width="1000" height="570" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="story-overlay" class="center story" hidden><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Serve ↗</button></div><div class="board-top"><span id="volley"></span><span id="court-status"></span></div><div class="board-bottom"><span id="player-heat"></span><span id="enemy-heat"></span></div></section>
+<footer><div class="play-tools"><span id="controls">Drag to move · W / S · Space pauses</span><button id="focus" hidden>Cool [E]</button><button id="operator" hidden>Assistant off</button><button id="generator" hidden>Shared circuit</button></div><div id="progress-bar" hidden><div><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><button id="improve">Improve <span id="upgrade-count"></span> ↗</button></div><div id="quiet-hint"></div></footer></main>
+<section id="workshop" class="state-screen" data-screen="workshop" hidden><div class="sheet-head"><div><small id="workshop-signal">A LITTLE HELP</small><h2>Make the next return.</h2></div><button id="workshop-close" aria-label="Return to court">←</button></div><p class="sheet-note">Your rally waits here. Every return helps both of you grow. A miss keeps everything you gathered.</p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><button id="acquire-open">Link another court</button></div></section>
+<section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
+<section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
+${labMarkup}`;
+const canvas = $<HTMLCanvasElement>('#rally-canvas'), ctx = canvas.getContext('2d')!;
+document.querySelectorAll<HTMLElement>('.state-screen').forEach(el => { const content = document.createElement('div'); content.className = 'screen-content'; while (el.firstChild)
+    content.append(el.firstChild); el.append(content); });
+function setScreen(next: Screen) {
+    paddleInput.suspend(state.player.y); accumulator = 0; screen = next; render();
+    if (next === 'playing') canvas.focus();
+    else if (next === 'menu') $('#menu-close').focus();
+    else if (next === 'opening') $('#play').focus();
+    else if (next === 'lab') $('#lab-close').focus();
+    else if (next === 'journal') $('#journal-close').focus();
+    else if (next === 'upgrades') ($('#training button:enabled') ?? $('#workshop-close')).focus();
+}
+function openMenu() { menuOrigin = screen === 'opening' ? 'opening' : 'playing'; persist(); setScreen('menu'); }
+function resume() { paused = false; setScreen(menuOrigin); }
+function rebaseRound() { observedRound = state.round; paddleInput.rebase(state.player.y); }
+const money = (n: number) => Intl.NumberFormat('en', { notation: n >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: 0 }).format(n);
+let sound = false, audio: AudioContext | undefined, lastSound = 0;
+function persist() {
+    if (sandbox)
+        return;
+    try {
+        localStorage.setItem('hostile-rally-v4', JSON.stringify(live));
+        $('#save-label').textContent = 'Saved on this browser';
+    }
+    catch {
+        $('#save-label').textContent = 'Storage unavailable · session only';
+    }
+}
+function beep(freq: number) {
+    if (!sound || performance.now() - lastSound < 60)
+        return;
+    lastSound = performance.now();
+    audio ??= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.connect(g);
+    g.connect(audio.destination);
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(.025, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .08);
+    o.start();
+    o.stop(audio.currentTime + .09);
+}
+function render() {
+    const s = state;
+    if (director && screen === 'playing')
+        s.storySeen = s.story;
+    const pending = s.storySeen < s.story;
+    updateInputHints();
+    if ((screen === 'playing' || screen === 'signal') && pending)
+        screen = 'signal';
+    if (screen === 'signal' && !pending)
+        screen = 'playing';
+    const visibleState: Record<string, Screen> = { 'opening': 'opening', 'menu': 'menu', 'workshop': 'upgrades', 'journal': 'journal', 'lab': 'lab' };
+    document.querySelectorAll<HTMLElement>('[data-screen]').forEach(el => { el.hidden = visibleState[el.dataset.screen!] !== screen; });
+    $('#game-screen').hidden = screen !== 'playing' && screen !== 'signal';
+    $('#game-screen').classList.toggle('learning', !s.intro.completed);
+    const light=introLight(s);
+    const presence=s.intro.completed&&s.intro.hits<INTRO_RETURNS?1:s.intro.handoff;
+    document.documentElement.style.setProperty('--intro-light',String(light));
+    document.documentElement.style.setProperty('--game-presence',String(presence));
+    document.documentElement.style.setProperty('--court-presence',String(Math.max(0,Math.min(1,(light-.25)/.35))));
+    for(const selector of ['.wordmark','.score'])$(selector).style.visibility=presence===0?'hidden':'visible';
+    const narration=$('#intro-narration');
+    if(narration.textContent!==s.intro.narration)narration.textContent=s.intro.narration;
+    narration.hidden=pending||s.phase!=='rally'||s.intro.completed&&s.intro.narrationAge>=11;
+    narration.style.opacity=String(introNarrationOpacity(s));
+    $('#play').textContent = s.phase === 'ready' ? 'Begin' : 'Continue';
+    $('#opening-back').hidden = !sandbox;
+    $('#menu-title').textContent = menuOrigin === 'opening' ? 'Main menu' : 'Paused';
+    $('#resume-label').textContent = menuOrigin === 'opening' ? 'Back to title' : 'Resume';
+    $('#dev-toggle').setAttribute('aria-pressed', String(devMode));
+    $('#dev-value').textContent = devMode ? 'on' : 'off';
+    $('#dev-tools').hidden = !devMode;
+    document.querySelectorAll<HTMLElement>('[data-dev-label]').forEach(el => { el.hidden = !devMode; });
+    $('#sandbox-banner').hidden = !sandbox;
+    $('#sandbox-label').textContent = director ? 'DIRECTOR SANDBOX' : 'STORY PREVIEW · career untouched';
+    $('#speed-control').hidden = !director;
+    $('#player-score').textContent = String(s.returns);
+    $('#capital').innerHTML = `${money(s.capital)} <small>e</small>`;
+    $('#progress-bar').hidden = s.story === 0 || pending;
+    $('#story-overlay').hidden = !pending;
+    $('#result-overlay').hidden = s.phase !== 'break' || pending;
+    $('#controls').hidden=pending||!s.intro.completed&&s.intro.hits===0;
+    $('#controls').textContent=promptDevice==='keyboard'?'↑ / ↓ or W / S · Esc pause':'Drag to move · pause above';
+    if (pending) {
+        const beat = storyBeats[s.storySeen];
+        $('#story-title').textContent = beat.title;
+        $('#story-text').textContent = beat.text;
+    }
+    if (s.phase === 'break') {
+        const r = s.lastResult;
+        $('#result-title').textContent = r ? 'The rhythm rests.' : 'Ready.';
+        $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
+    }
+    $('#volley').textContent = s.story===0 ? (s.intro.hits ? `${s.capital} e` : '') : s.phase === 'rally' ? `${s.returns} returns` : '';
+    $('#court-status').textContent = paused ? 'PAUSED' : sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
+    $('#return-pay').textContent = s.phase === 'rally' ? `+${money(s.roundIncome)} e this volley` : '';
+    $('#focus').hidden = s.story < 3;
+    $('#focus').textContent = s.focusCooldown > 0 ? `Cool · ${Math.ceil(s.focusCooldown)}s` : 'Cool';
+    $('#focus').toggleAttribute('disabled', s.focusCooldown > 0 || s.phase !== 'rally' || pending);
+    $('#operator').hidden = !s.levels.automation;
+    $('#operator').textContent = operator ? 'Assistant on' : 'Assistant off';
+    $('#operator').classList.toggle('active', operator);
+    $('#generator').hidden = !s.levels.sync;
+    $('#generator').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
+    for (const enemy of [false, true]) {
+        const p = enemy ? s.enemy : s.player, a = attributes(s, enemy);
+        $(enemy ? '#enemy-heat' : '#player-heat').textContent = s.story >= 2 ? `${enemy ? 'THEM' : 'YOU'} · ${p.locked ? 'VENTING' : Math.round(p.heat / a.capacity * 100) + '% heat'}` : '';
+    }
+    const available = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k));
+    const count = available.filter(k => s.capital >= cost(s, k) && s.levels[k] < cap(s, k)).length;
+    $('#upgrade-count').textContent = count ? String(count) : '';
+    html('#training', available.map((k,i) => `<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p><em>${upgradeEffect(s, k)}</em></span><strong>${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong></button>`).join(''));
+    $('#ownership').hidden = s.story < 6;
+    $('#acquire-open').textContent = 'Link another court';
+    $('#control-label').textContent = `${s.control.toFixed(1)} / ${controlTarget(s)} connection · ${money(takeoverCost(s))} e to link a court`;
+    $('#acquire-open').toggleAttribute('disabled', s.control < controlTarget(s) || s.capital < takeoverCost(s));
+    const prediction = s.phase === 'rally' ? guide(s) : null;
+    const forecastHint = prediction && prediction.landing === null ? (s.levels.bank2 ? 'This shot goes beyond two wall bounces.' : s.levels.bank1 ? 'Two wall bounces. A deeper forecast is needed.' : 'The wall hides this landing. Research a one-bounce forecast.') : null;
+    $('#quiet-hint').textContent = !s.intro.completed ? '' : s.story >= 2 && !pending ? (s.player.locked ? 'Let it cool. The drive will restart.' : s.synchronized ? 'The rhythm is carrying itself.' : forecastHint ?? 'Moving heats the drive. Heat adds speed. Stop before it burns.') : '';
+    $('#career-time').textContent = `${clock(s.time)} · ${s.takeovers} courts linked · ${s.sharedReturns} shared returns`;
+    html('#journal-entries', journal(s));
+}
+$('#play').onclick = () => { startRound(state); rebaseRound(); paused = false; setScreen('playing'); };
+$('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); };
+$('#next-round').onclick = () => { startRound(state); rebaseRound(); render(); canvas.focus(); };
+$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; paused = false; speed = 1; trail = []; accumulator = 0; setScreen('opening'); render(); };
+$('#menu-open').onclick = openMenu;
+$('#opening-menu').onclick = openMenu;
+$('#menu-close').onclick = resume;
+$('#dev-toggle').onclick = () => {
+    devMode = !devMode;
+    if (!devMode) {
+        if (worker) $('#lab-cancel').click();
+        if (director) leaveSandbox('menu');
+    }
+    try { localStorage.setItem('paddle-power-dev-mode', devMode ? 'on' : 'off'); } catch {}
+    render();
+};
+$('#improve').onclick = () => setScreen('upgrades');
+$('#workshop-close').onclick = () => setScreen('playing');
+$('#journal-open').onclick = () => setScreen('journal');
+$('#journal-close').onclick = () => setScreen('menu');
+$('#audio').onclick = () => {
+    sound = !sound;
+    $('#audio-value').textContent = sound ? 'on' : 'off';
+    $('#audio').setAttribute('aria-pressed', String(sound));
+    if (sound)
+        beep(440);
+};
+$('#focus').onclick = () => { useFocus(state); render(); canvas.focus(); };
+$('#operator').onclick = () => { operator = !operator; render(); canvas.focus(); };
+$('#generator').onclick = () => { state.synchronized = !state.synchronized; startRound(state); persist(); render(); };
+$('#training').onclick = e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stat]');
+    if (b && buy(state, b.dataset.stat as Stat)) {
+        beep(660);
+        persist();
+        if (state.storySeen < state.story)
+            setScreen('playing');
+        render();
+    }
+};
+$('#acquire-open').onclick = () => {
+    if (takeover(state, (['wall', 'trickster', 'marathon', 'press'] as Style[])[state.rival % 4])) {
+        persist();
+        render();
+        setScreen('playing');
+    }
+};
+function pointerInput(e: PointerEvent, pressed = false) { if (screen !== 'playing' || director || state.synchronized)
+    return; const rect = canvas.getBoundingClientRect(); const y = (e.clientY - rect.top) / rect.height * 570; if (paddleInput.pointer(y, e.movementX, e.movementY, pressed)){operator = false;inputDevice(e.pointerType==='touch'?'touch':'pointer');} }
+canvas.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons)
+    pointerInput(e); };
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); pointerInput(e, true); canvas.focus(); };
+type Shortcut={key:string;selector:string;label?:string};
+const shortcuts:Partial<Record<Screen,Shortcut[]>>={
+ opening:[{key:'enter',selector:'#play'},{key:'escape',selector:'#opening-menu'},{key:'b',selector:'#opening-back'}],
+ playing:[{key:'escape',selector:'#menu-open',label:'Esc'},{key:' ',selector:'#menu-open',label:'Esc'}, {key:'u',selector:'#improve'}, {key:'e',selector:'#focus'}, {key:'a',selector:'#operator'}, {key:'c',selector:'#generator'}, {key:'enter',selector:'#next-round'}, {key:'b',selector:'#exit-sandbox'}],
+ menu:[{key:'escape',selector:'#menu-close'}, {key:'s',selector:'#audio'}, {key:'j',selector:'#journal-open'}, {key:'o',selector:'#story-preview'}, {key:'d',selector:'#dev-toggle'}, {key:'l',selector:'#lab-open'}],
+ upgrades:[{key:'escape',selector:'#workshop-close'}, {key:'c',selector:'#acquire-open'}],
+ journal:[{key:'escape',selector:'#journal-close'}],lab:[{key:'escape',selector:'#lab-close'},{key:'r',selector:'#lab-run'},{key:'w',selector:'#watch-opening'},{key:'x',selector:'#lab-cancel'},{key:'d',selector:'#export-report'}]
+};
+for(const actions of Object.values(shortcuts))for(const action of actions){
+ const el=$(action.selector);el.dataset.shortcut=action.label??({enter:'Enter',escape:'Esc'}[action.key]??action.key.toUpperCase());
+ const key=action.key===' '?'Space':action.key==='escape'?'Escape':action.key==='enter'?'Enter':action.key.toUpperCase();
+ el.setAttribute('aria-keyshortcuts',[el.getAttribute('aria-keyshortcuts'),key].filter(Boolean).join(' '));
+}
+function updateInputHints(){
+ document.documentElement.dataset.input=promptDevice;
+ $('#continue-input').hidden=promptDevice!=='keyboard';
+}
+function inputDevice(device:typeof promptDevice){promptDevice=device;updateInputHints();}
+function usable(el:HTMLElement|null):el is HTMLElement{return !!el&&el.getClientRects().length>0&&!el.matches(':disabled');}
+window.addEventListener('pointerdown',e=>inputDevice(e.pointerType==='touch'?'touch':'pointer'));
+window.addEventListener('keydown', e => {
+ const k=e.key.toLowerCase();
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(!['shift','control','alt','meta'].includes(k))inputDevice('keyboard');
+ if(screen==='signal'&&(k==='enter'||k===' ')){e.preventDefault();if(!e.repeat)$('#story-continue').click();return;}
+ const field=(e.target as HTMLElement).matches('input,select,textarea');
+ if(k==='escape'){
+  e.preventDefault();if(e.repeat)return;
+  if(screen==='signal')openMenu();
+  else{const action=shortcuts[screen]?.find(a=>a.key===k);if(action)$(action.selector).click();}
+  return;
+ }
+ if(field)return;
+ if(screen==='playing'&&k===' '){e.preventDefault();if(!e.repeat)openMenu();return;}
+ if(screen!=='playing'&&screen!=='signal'&&(k==='arrowup'||k==='arrowdown')){
+  e.preventDefault();
+  const container=screen==='upgrades'?$('#workshop'):$('#'+screen);
+  const choices=[...container.querySelectorAll<HTMLElement>('button,a[href]')].filter(usable);
+  const current=choices.indexOf(document.activeElement as HTMLElement);
+  choices[(current+(k==='arrowdown'?1:-1)+choices.length)%choices.length]?.focus();return;
+ }
+ // Enter and Space activate a focused menu choice through the browser's native button behavior.
+ const nativeConfirm=screen!=='playing'&&(k==='enter'||k===' ')&&(e.target as HTMLElement).matches('button,a');
+ if(!nativeConfirm){
+  const action=shortcuts[screen]?.find(a=>a.key===k);
+  const el=action?$(action.selector):screen==='upgrades'?document.querySelector<HTMLElement>(`#training [data-shortcut="${CSS.escape(k)}"]`):null;
+  if(usable(el)){e.preventDefault();if(!e.repeat){el.focus({preventScroll:true});el.click();}return;}
+ }
+ if(screen!=='playing')return;
+ if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);if(!director)operator=false;}
+});
+window.addEventListener('keyup', e => paddleInput.keyUp(e.key));
+window.addEventListener('blur', () => { paddleInput.suspend(state.player.y); if (!sandbox && !(operator && state.levels.automation) && !state.synchronized)
+    paused = true; persist(); });
+window.addEventListener('pagehide', persist);
+$('#reset').onclick = () => {
+    if (!devMode) return;
+    worker?.terminate(); worker = null; report = null;
+    $('#lab-run').removeAttribute('disabled');
+    $('#lab-cancel').setAttribute('disabled', '');
+    $('#export-report').setAttribute('disabled', '');
+    $<HTMLProgressElement>('#lab-progress').value = 0;
+    markup.delete('#lab-result');
+    html('#lab-result', 'Choose a duration. A 24-hour run usually takes a few seconds.');
+    html('#lab-checkpoints', '');
+    live = createCampaign(); state = live; sandbox = false; director = false;
+    paused = false; operator = false; speed = 1; trail = []; seenReturns = 0;
+    saveTime = 0; menuOrigin = 'opening'; rebaseRound(); persist(); setScreen('opening');
+};
+function watch(s: Campaign) {
+    if (!sandbox)
+        persist();
+    sandbox = true;
+    director = true;
+    state = structuredClone(s);
+    paused = false;
+    speed = 1;
+    accumulator = 0;
+    trail = [];
+    $<HTMLSelectElement>('#watch-speed').value = '1';
+    setScreen('playing');
+    rebaseRound();
+    render();
+}
+$('#opening-back').onclick = () => $('#exit-sandbox').click();
+function leaveSandbox(next?: Screen) {
+    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; paused = false; trail = [];
+    rebaseRound();
+    if (next === 'menu') menuOrigin = state.phase === 'ready' ? 'opening' : 'playing';
+    setScreen(next ?? (state.phase === 'ready' ? 'opening' : 'playing'));
+}
+$('#exit-sandbox').onclick = () => leaveSandbox();
+$('#watch-speed').onchange = () => { speed = Number($<HTMLSelectElement>('#watch-speed').value); };
+$('#lab-open').onclick = () => { if (devMode) setScreen('lab'); };
+$('#lab-close').onclick = () => setScreen('menu');
+$('#watch-opening').onclick = () => { policy = $<HTMLSelectElement>('#lab-policy').value as Policy; watch(createCampaign(Number($<HTMLInputElement>('#lab-seed').value) || 21413)); };
+function showReport(r: SimReport) { const first = r.checkpoints.find(c => c.label === 'First shared rally'); html('#lab-result', `<div class="report-stats"><span>SIMULATED<b>${clock(r.simulatedSeconds)}</b></span><span>COMPUTE<b>${(r.wallMs / 1000).toFixed(2)}s</b></span><span>SHARED RETURNS<b>${r.state.sharedReturns}</b></span><span>LINKED<b>${r.takeovers} courts</b></span><span>UPGRADES / PARTNER<b>${r.playerPurchases} / ${r.enemyPurchases}</b></span><span>RHYTHM FOUND<b>${first ? clock(first.state.time) : 'Not reached'}</b></span></div><p>${r.version} · ${r.steps.toLocaleString()} physics steps · ${r.options.policy} · seed ${r.options.seed}. Best volley: ${r.bestRally} returns.</p><div class="timing-table"><table><thead><tr><th>At</th><th>Court</th><th>Returns</th><th>Rests</th><th>Upgrades</th></tr></thead><tbody>${r.samples.filter((_, i) => i === 0 || i === r.samples.length - 1 || Math.abs(r.samples[i].time / 3600 - Math.round(r.samples[i].time / 3600)) < .001).map(v => `<tr><td>${clock(v.time)}</td><td>${v.rival + 1}</td><td>${v.sharedReturns}</td><td>${v.wins+v.losses}</td><td>${v.upgrades}</td></tr>`).join('')}</tbody></table></div>`); html('#lab-checkpoints', `<label>WATCH A RECORDED CHECKPOINT AT 1×</label><div>${r.checkpoints.map((c, i) => `<button data-checkpoint="${i}">${c.label}<small>${clock(c.state.time)}</small></button>`).join('')}</div>`); $('#export-report').removeAttribute('disabled'); }
+$('#lab-run').onclick = () => {
+    const seed = Number($<HTMLInputElement>('#lab-seed').value);
+    if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) {
+        $('#lab-result').textContent = 'Enter an integer seed from 1 to 4294967295.';
+        return;
+    }
+    worker?.terminate();
+    policy = $<HTMLSelectElement>('#lab-policy').value as Policy;
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    $('#lab-run').setAttribute('disabled', '');
+    $('#lab-cancel').removeAttribute('disabled');
+    $('#lab-result').textContent = 'Running the exact live physics rapidly in a worker…';
+    worker.onmessage = e => {
+        if (e.data.progress !== undefined)
+            $<HTMLProgressElement>('#lab-progress').value = e.data.progress;
+        if (e.data.report) {
+            report = e.data.report;
+            showReport(report!);
+            $('#lab-run').removeAttribute('disabled');
+            $('#lab-cancel').setAttribute('disabled', '');
+            $<HTMLProgressElement>('#lab-progress').value = 1;
+            worker?.terminate();
+            worker = null;
+        }
+    };
+    worker.onerror = e => { $('#lab-result').textContent = `Simulation failed: ${e.message}`; $('#lab-run').removeAttribute('disabled'); $('#lab-cancel').setAttribute('disabled', ''); worker?.terminate(); worker = null; };
+    worker.postMessage({ hours: Number($<HTMLSelectElement>('#lab-hours').value), policy, seed });
+};
+$('#lab-cancel').onclick = () => { worker?.terminate(); worker = null; $('#lab-run').removeAttribute('disabled'); $('#lab-cancel').setAttribute('disabled', ''); $('#lab-result').textContent = 'Simulation cancelled. Career untouched.'; };
+$('#lab-checkpoints').onclick = e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-checkpoint]');
+    if (b && report) {
+        policy = report.options.policy;
+        watch(report.checkpoints[Number(b.dataset.checkpoint)].state);
+    }
+};
+$('#export-report').onclick = () => {
+    if (!report)
+        return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rally-${report.options.hours}h-${report.options.policy}-${report.options.seed}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+};
+function frame(now: number) {
+    const elapsed = Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000 || 0);
+    previous = now;
+    if (!paused && screen === 'playing') {
+        accumulator += elapsed * speed;
+        while (accumulator >= STEP) {
+            if (director)
+                simStep(state, policy);
+            else {
+                if (observedRound !== state.round)
+                    rebaseRound();
+                tick(state, STEP, { target: paddleInput.target(state.player.y, STEP), automation: operator });
+                if (observedRound !== state.round)
+                    rebaseRound();
+                if (state.storySeen < state.story) {
+                    screen = 'signal';
+                    accumulator = STEP;
+                }
+            }
+            accumulator -= STEP;
+        }
+        if (state.returns !== seenReturns) {
+            seenReturns = state.returns;
+            beep(state.ball.vx > 0 ? 360 : 240);
+        }
+    }
+    uiTime += elapsed;
+    saveTime += elapsed;
+    if (uiTime > .12) {
+        render();
+        uiTime = 0;
+    }
+    if (saveTime > 3) {
+        persist();
+        saveTime = 0;
+    }
+    if (state.phase === 'rally' && state.story === state.storySeen) {
+        trail.push({ x: state.ball.x, y: state.ball.y });
+        if (trail.length > 12)
+            trail.shift();
+    }
+    else
+        trail = [];
+    if (screen === 'playing' || screen === 'signal')
+        drawCourt(ctx, state, paused, trail);
+    requestAnimationFrame(frame);
+}
+setScreen('opening');
+requestAnimationFrame(frame);

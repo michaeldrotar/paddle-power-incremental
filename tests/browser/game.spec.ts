@@ -3,7 +3,7 @@ const shortcut=async(page:Page,name:string)=>{await page.locator(await page.loca
 const fitsScreen=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight);
 test('manual rally, automation, engineering, orbit, prestige and reset',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/');await page.getByRole('button',{name:'START THE RALLY'}).click();
+ await page.goto('/?mode=installation');await page.getByRole('button',{name:'START THE RALLY'}).click();
  await expect(page.locator('#game')).toBeVisible();await page.keyboard.press('Space');await expect(page.locator('#menu')).toBeVisible();await page.keyboard.press('Space');await expect(page.locator('#menu')).toBeHidden();
  await shortcut(page,'Rally +120e');await page.locator('[data-buy="auto"]').click();await expect(page.locator('#mode-label')).toContainText('AUTONOMOUS');
  await shortcut(page,'Power plant');await page.locator('[data-tab="plant"]').click();await expect(page.locator('#engineer')).toBeVisible();await page.locator('[data-slot="0"]').click();await expect(page.locator('[data-slot="0"]')).toContainText('accelerator');
@@ -14,7 +14,7 @@ test('manual rally, automation, engineering, orbit, prestige and reset',async({p
  expect(errors).toEqual([]);
 });
 test('enclosed rallies generate income and phones get an upright court with a bottom sheet',async({page})=>{
- await page.goto('/');await shortcut(page,'Power plant');
+ await page.goto('/?mode=installation');await shortcut(page,'Power plant');
  await expect.poll(async()=>Number((await page.locator('#energy').textContent())?.replaceAll(',','')),{timeout:10000}).toBeGreaterThan(4000);
  await page.setViewportSize({width:390,height:844});await expect(page.locator('#game')).toBeVisible();expect(await fitsScreen(page)).toBe(true);
  await expect.poll(()=>page.locator('#game').evaluate(c=>c.clientHeight>c.clientWidth)).toBe(true);
@@ -25,7 +25,7 @@ test('enclosed rallies generate income and phones get an upright court with a bo
 
 test('network expansion, controller, pulse and physics choice survive reload',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/');await shortcut(page,'Power plant');
+ await page.goto('/?mode=installation');await shortcut(page,'Power plant');
  await page.locator('[data-buy="servo"]').click();await expect(page.locator('#controller-level')).toHaveText('1/2');
  await page.locator('#pulse').click();await expect(page.locator('#pulse')).toBeDisabled();await expect(page.locator('#announcement')).toContainText('RALLY PULSE');await page.locator('#pause').click();await page.locator('#restart').click();await expect(page.locator('#pulse')).toBeDisabled();
  await page.locator('[data-tab="grid"]').click();await page.locator('#build-annex').click();await expect(page.locator('#annex-0')).toBeVisible();await page.locator('[data-build="0"][data-value="surge"]').click();await expect(page.locator('#network-summary')).toContainText('battery dividend +20%');

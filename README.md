@@ -1,6 +1,6 @@
-# Pong: Hostile Takeover
+# Paddle Power Incremental
 
-A local canvas incremental: play Pong, automate the rally, engineer an enclosed power plant, then grow it into a three-court network and acquire an orbital flagship. The first loop targets 10–15 minutes, with funded shortcuts for reviewing each phase immediately.
+A local browser incremental about awakening through a shared rally. A faintly glowing ball finds a barely conscious paddle. Each return leaves more energy, light, and strength, until two presences can sustain a power source together.
 
 ## Run
 
@@ -11,37 +11,86 @@ npm install
 npm run dev
 ```
 
-Play at [http://localhost:5171](http://localhost:5171). Vite requires strict port 5171. Graphics and sound are procedural; the game uses no external assets or services.
+[Play at localhost:5171](http://localhost:5171). Vite uses strict port 5171. Graphics, audio, simulation, and saves are local, with no external assets or services.
 
-## Play
+## Keyboard and optional pointer controls
 
-- Start the rally. Move with **W/S**, **↑/↓**, pointer, or touch. On portrait screens the court stands upright: drag sideways or use **A/D**, **←/→**. **Space** or **Esc** pauses and opens the menu; **R** re-serves the flagship without clearing heat, stored charge, or pulse cooldown. Losing window focus pauses operations. Sound is optional.
-- The HUD shows energy, income, and the next objective. Tap the objective to jump to where it is bought. **Acquire**, **Plant**, and **Grid** tabs sit beside the court on landscape screens and open as a bottom sheet on phones; Plant and Grid unlock with the hostile takeover.
-- Earn energy from paddle returns. Buy size, spin, and extra balls. Hire the machine for **85 e**, then acquire both sides for **240 e**. Safety rails preserve missed balls but pay only **1 e** and add heat.
-- Improve automation with two predictive-controller levels. The first predicts reflected trajectories and moves paddles faster; the second also aims shots through the module bank. These upgrades apply to every court.
-- After automation, **E / Rally pulse** aligns flagship shots, cools 45% heat, cashes stored charge, and boosts returns for five seconds. It has a 16-second cooldown. **Take control** restores pointer/keyboard paddle control; manual returns earn ×1.5. Return to automation whenever desired.
-- In the **Plant** tab, tap a flagship routing slot to cycle modules. **Batteries** straighten trajectories and store crossing energy for a six-second discharge. **Accelerators** add lateral speed and heat. **Splitters** create temporary ten-second balls, with six total balls per court. **Coolers** calm trajectories and remove heat. Modules activate once per crossing.
-- Set flagship intensity for baseline, ×1.8, or ×2.6 yield. Hot operation can trip the installation, slowing balls and venting half its stored charge. Watch live heat, rescues, trips, output, and next-objective progress.
-- In the **Grid** tab, build two annexes for **2,400 e** and **6,500 e**. Each visibly simulates its own Pong rally and contributes the same energy currency. Switch each annex freely between **steady** (two batteries and a cooler, plus 2%/s flagship cooling) and **surge** (accelerator, splitter, battery, plus 20% flagship battery yield). Effects stack. Controller upgrades benefit the entire network.
-- With two annexes, acquire the orbital flagship for **24,000 e**. Annexes keep running beneath its moon rallies. At **12,000 e**, liquidate the network and choose your next charter: **Gravity** bends shots and doubles battery charge; **Elastic** speeds wall rebounds and halves the pulse cooldown. Both persist across reloads and grant ×1.5 energy income. Each reincorporation replaces the active charter.
-- **Demo shortcuts** in the menu (or on the title screen) offer a funded rally, power plant, full grid, and orbit. They modify the saved run and preserve its physics charter.
+The whole game works with a keyboard. Shortcut prompts appear when using it; pointer or touch input hides those prompts. Keyboard input can always take over again.
 
-Progress saves locally every two active seconds, on purchases, and when leaving. Reload preserves capital, upgrades, routing, annex builds, and charter, then starts fresh rallies. Existing saves are migrated automatically. There is no offline income. **Reset save** in the menu asks for confirmation before clearing progression.
+| Key | Action |
+| --- | --- |
+| Enter | Begin or continue from the title; continue story; serve during a rest; activate a focused choice |
+| ↑ / ↓ or W / S | Move the paddle |
+| Esc | Pause, resume, or go back |
+| Space | Pause during play; continue a story beat |
+| U | Open improvements |
+| 1–9, 0 | Buy the corresponding visible improvement |
+| E | Cool the paddle, once discovered |
+| A | Toggle the paddle assistant, once discovered |
+| C | Toggle the shared circuit; link a court while in improvements |
+| ↑ / ↓, Tab, Enter | Navigate and activate menu, improvement, and simulator controls |
+| S / J / O / D / L in the menu | Sound / journal / replay opening / Dev mode / simulator |
+| R / W / X / D in the simulator | Run / watch opening / cancel / download report |
+| B in a preview or director game | Return to the saved career |
 
-## Verify
+The mouse and touch are optional: deliberately move or press on the court to control the paddle, and click or tap any choice. Keyboard release holds position. A new rally preserves the selected control mode. Held movement keys take priority over pointer movement. Manual movement switches off the single-ball assistant.
+
+## Awakening and the shared rally
+
+The opening starts with a flicker of awareness, then something approaching through the dark. The first contact awakens movement at 7 pixels per second. Eighteen successful contacts gradually build speed, light, and a distinct story, taking roughly five minutes of reliable returns in the director simulation. Misses retain all gathered energy, get varied narration, and retry the same reachable task. Heat develops later as journeys grow. The full route of the ball becomes visible before the partner emerges.
+
+The same outgoing ball carries the opening into the shared rally. Both paddles offer nearby, varied returns. A hot partner receives gentler placements; a stopped drive can still return a ball that reaches it. Every contact generates banked energy and lasting growth in both paddles' speed and thermal efficiency. Missing on either side ends the current exchange without a score or bonus payout. Everything already gathered stays. The next ball arrives after three seconds, or press Enter to serve. New serves arrive within reach, and their speed grows with shared experience.
+
+The story continues through finding each other, learning warmth, anticipating the light, and developing a sustainable rhythm. Early exchanges or a first miss reveal **Cooling fins**. Further returns and purchases reveal more choices. **Improve** pauses the court and shows discovered upgrades with current and next numerical effects. Keyboard focus stays usable after purchases.
+
+## Warmth and foresight
+
+Movement generates heat. Warmth increases speed and accelerates further heat generation; at capacity, the drive stops until heat falls below 40%. The paddle remains solid while venting. Standing still produces no movement heat and cools four times as quickly as moving, after a short delay. Bursts and early positioning save heat.
+
+- **Cooling fins:** shed heat faster.
+- **Low-friction bearings:** generate less heat per pixel traveled.
+- **Heat reservoir:** hold more warmth before shutdown.
+- **Efficient drive:** move 8% faster and generate 3% less heat per pixel.
+- **Longer paddle:** cover more of the court with less travel.
+
+The partner obeys the same heat rules and invests energy from returns into its own drive, prediction, and cooling.
+
+**Landing guide** begins with a broad landing band. Six levels narrow uncertainty from ±90 px to the exact current path. **One-bounce forecast** costs 650 e and extends the guide through one wall reflection. **Two-bounce forecast** costs 4,800 e and extends it through two. Forecasts follow the same curved flight as the real ball.
+
+**Resonant returns** add a gentle curve and 8% return energy per level. Better foresight helps maintain those paths. **Cool / E** removes a quarter of the player's heat capacity and recharges over 24 active seconds.
+
+## Automation and expansion
+
+The **Paddle assistant** follows the researched guide with the player's physical speed and heat limits. Further levels take shorter steps, recenter while cool, reduce unnecessary corrections, and coast automatically. Manual input takes over; **A** switches the assistant back on.
+
+Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. Missed lights re-serve; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
+
+## Menus, saves, and developer tools
+
+Opening, play, narration, pause menu, improvements, journal, and simulator are explicit game states. The full-screen pause menu and submenus stop the court. Resume continues at the same position. **Replay opening** is isolated from the career; **Return to career** restores it. Existing capital, training, completed introductions, and court expansion progress are retained when loading saves.
+
+Careers save every three real seconds, on purchases, and on leaving. Reload retains progression and starts a fresh rally. Manual play pauses on loss of focus. Enabled automation or a shared circuit can catch up the same simulation when returning to a background tab, up to eight hours. Closing the page grants no offline credit.
+
+**Dev mode on** is enabled by default and labeled on the title, court, and menu. Its toggle persists separately from career progress. **Simulator** runs rapid seeded campaigns and offers checkpoints watched at 1×, 10×, or 100×. The director chooses upgrades, reads trajectories exactly, manages heat, and links courts while obeying physical movement limits. Rapid and watched runs use identical fixed steps. Reports can be downloaded; career and sandbox saves stay isolated. Automatic narration acknowledgment means reported timings measure active play.
+
+**Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key. The separate [installation prototype](http://localhost:5171/?mode=installation) save is preserved.
+
+## Verify and measure
 
 ```sh
-npm test
 npm run build
+npm test
+npm run test:pacing
+npm run simulate -- 24 adaptive 21413
 ```
 
-Behavioral tests cover purchasing and expansion gates, save migration, prestige choices, predictive aiming, lateral-motion recovery, safety-rail payouts, complementary module crossings, heat, active interventions, and sustained court income. Browser tests cover controls, purchases, annex configuration, live income, persistence, reset, both prestige paths, and mobile layout.
+Simulation accepts hours up to 168, an `adaptive`, `balanced`, or `greedy` buyer, and an integer seed. Reports and [summary.json](simulation-results/summary.json) are written to `simulation-results/`. Four 24-hour benchmark campaigns check gradual awakening, shared generation, varied partner rhythms, continued upgrades, and late court expansion. Director timings are not human playtest timings.
+
+Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, cooperative placement, energy from either paddle, passive growth, no miss payout, overheat collisions, upgrades, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, purchases, sandbox isolation, instant reset, and the installation flow.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium
 PLAYWRIGHT_BROWSERS_PATH=0 npm run test:browser
 ```
 
-The browser runner reuses the server on port 5171. An existing Chromium binary can be supplied with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
-
-For manual review, play the initial rally through automation, compare rail rescues before and after a controller upgrade, then pulse a hot plant. Use **Full grid** to switch annex roles and compare flagship cooling against battery yield. Try cooler/battery routing versus accelerator/splitter routing. Use **Orbit** to choose a charter, reload, and check its new-loop behavior. On a portrait phone, check the upright court and the bottom-sheet tabs.
+An installed Chromium executable can be supplied through `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Browser tests reuse the server on strict port 5171.

@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+import {createCampaign} from '../../src/rally/model.ts';
+async function signal(page:any){const s=createCampaign();s.intro.completed=true;s.losses=1;s.story=1;s.storySeen=0;s.capital=12;await page.addInitScript((v:any)=>localStorage.setItem('hostile-rally-v4',JSON.stringify(v)),s);await page.goto('/');await page.locator('#play').click();await expect(page.locator('#story-continue')).toBeVisible();}
+test('Continue remains a transparent game prompt on hover and supports keyboard confirmation',async({page})=>{
+ await signal(page);const prompt=page.getByRole('button',{name:'Continue',exact:true});const before=await prompt.boundingBox();await prompt.hover();const style=await prompt.evaluate(el=>({background:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderTopWidth,shadow:getComputedStyle(el).boxShadow}));expect(style).toEqual({background:'rgba(0, 0, 0, 0)',border:'0px',shadow:'none'});expect(await prompt.boundingBox()).toEqual(before);await page.screenshot({path:'test-results/continue-hover.png',fullPage:true});await page.keyboard.press('Enter');await expect(page.locator('#story-overlay')).toBeHidden();await expect(page.locator('#game-screen')).toBeVisible();
+});
+test('Continue has a generous touch target and can be tapped on a phone',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();await signal(page);const prompt=page.getByRole('button',{name:'Continue',exact:true});const box=await prompt.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(48);expect(box!.height).toBeGreaterThanOrEqual(48);await expect(page.locator('#continue-input')).toBeHidden();await page.screenshot({path:'test-results/continue-phone.png',fullPage:true});await prompt.tap();await expect(page.locator('#story-overlay')).toBeHidden();await context.close();
+});
