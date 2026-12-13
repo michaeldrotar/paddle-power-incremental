@@ -1,6 +1,6 @@
 import {moveHeatedPaddle} from './thermal.ts';
 export {updateHeat} from './thermal.ts';
-import { createIntro, beginIntro, tickIntro, advanceIntroPresentation, introDriveFactor, hitLines, INTRO_RETURNS, type Introduction } from './intro.ts';
+import { createIntro, beginIntro, tickIntro, advanceIntroPresentation, introDriveFactor, hitLines, INTRO_RETURNS, APPROACH_AT, APPROACH_LINE, type Introduction } from './intro.ts';
 export type Stat = 'drive' | 'reach' | 'endurance' | 'recovery' | 'capacity' | 'attack' | 'analysis' | 'bank1' | 'bank2' | 'income' | 'automation' | 'sync';
 export type Stance = 'patient' | 'pressure' | 'precision';
 export type Rig = 'flywheel' | 'capacitor' | 'lens';
@@ -506,7 +506,7 @@ export function parseCampaign(raw: string | null): Campaign {
         t.illumination=Number.isFinite(stored?.illumination)?Math.max(0,Math.min(1,stored.illumination)):t.completed?1:t.hits/INTRO_RETURNS;
         t.handoff=Number.isFinite(stored?.handoff)?Math.max(0,Math.min(1,stored.handoff)):t.completed?1:0;
         if(t.completed&&t.hits<INTRO_RETURNS){t.illumination=1;t.handoff=1;}
-        t.narration=t.completed?'':t.hits>0?hitLines[t.hits-1]:t.elapsed>=7?'Something is moving towards you.':t.narration;
+        t.narration=t.completed?'':t.hits>0?hitLines[t.hits-1]:t.elapsed>=APPROACH_AT?APPROACH_LINE:t.narration;
         for(const key of ['narrationAge','missesAtHit','narratedTrip'] as const)if(Number.isFinite(stored?.[key]))t[key]=Math.max(0,stored[key]);
         if(t.completed&&(t.hits<INTRO_RETURNS||typeof stored?.narration!=='string')){t.narration='';t.narrationAge=6;}
         n.phase = v.phase === 'ready' ? 'ready' : 'break';

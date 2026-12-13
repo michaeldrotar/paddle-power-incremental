@@ -23,6 +23,8 @@ export const INTRO_RETURNS=hitLines.length;
 export const WARMTH_HIT=7;
 export const FIRST_LIGHT_LINE='A flicker of awareness. Almost nothing.';
 export const APPROACH_LINE='Something is moving towards you.';
+/** The first flicker fades well before this, leaving a dark pause; then the light sets off and the approach is named. */
+export const APPROACH_AT=10;
 export const HANDOFF_LINE='It returns the light. You know what to do.';
 const missLines=[
  ['The light slipped past. It will return.','Not quite. You still have what it gave you.','A quiet moment. Then another chance.'],
@@ -30,7 +32,7 @@ const missLines=[
  ['The room stays. Nothing you earned is lost.','Pause. Let the warmth settle.','You are learning the distance.'],
  ['It waits, then sends another light.','A missed touch. Another chance to grow.','You are still finding each other.']
 ];
-export const createIntro=():Introduction=>({completed:false,hits:0,misses:0,elapsed:0,wait:8,landing:285,flash:0,illumination:0,handoff:0,narration:FIRST_LIGHT_LINE,narrationAge:0,missesAtHit:0,narratedTrip:0});
+export const createIntro=():Introduction=>({completed:false,hits:0,misses:0,elapsed:0,wait:APPROACH_AT,landing:285,flash:0,illumination:0,handoff:0,narration:FIRST_LIGHT_LINE,narrationAge:0,missesAtHit:0,narratedTrip:0});
 export const introCharge=(s:Campaign)=>Math.min(1,s.intro.hits/INTRO_RETURNS);
 const chargedSpeed=(hits:number)=>7*Math.pow(1.29,Math.max(0,Math.min(INTRO_RETURNS,hits)-1));
 export const introSpeed=(s:Campaign)=>s.intro.hits===0?0:chargedSpeed(s.intro.hits)+(150-chargedSpeed(INTRO_RETURNS))*s.intro.handoff;
@@ -44,18 +46,18 @@ export function introBallVisibility(s:Campaign,x:number){
  const amount=Math.max(0,Math.min(1,(reach+150-Math.abs(x-50))/150));
  return s.intro.hits===0?Math.max(.12,amount):amount;
 }
-export function introNarrationOpacity(s:Campaign){const t=s.intro;return Math.max(0,Math.min(1,t.narrationAge/1.5,(11-t.narrationAge)/2.5));}
+export function introNarrationOpacity(s:Campaign){const t=s.intro,life=t.narration===FIRST_LIGHT_LINE?7:11;return Math.max(0,Math.min(1,t.narrationAge/1.5,(life-t.narrationAge)/2.5));}
 function speak(s:Campaign,text:string){s.intro.narration=text;s.intro.narrationAge=0;}
 export function advanceIntroPresentation(s:Campaign,dt:number){
  const t=s.intro;t.flash=Math.max(0,t.flash-dt*.7);t.narrationAge+=dt;
  t.illumination+=(introCharge(s)-t.illumination)*(1-Math.exp(-dt*.65));
  if(t.hits>=INTRO_RETURNS)t.handoff=Math.min(1,t.handoff+dt/18);
 }
-export function beginIntro(s:Campaign){s.phase='rally';s.round=0;s.returns=0;s.echoes=[];s.intro.wait=s.intro.elapsed<8?Math.max(0,8-s.intro.elapsed):2;s.ball={x:850,y:s.intro.landing,vx:0,vy:0,spin:0,noise:0};}
+export function beginIntro(s:Campaign){s.phase='rally';s.round=0;s.returns=0;s.echoes=[];s.intro.wait=s.intro.elapsed<APPROACH_AT?APPROACH_AT-s.intro.elapsed:2;s.ball={x:850,y:s.intro.landing,vx:0,vy:0,spin:0,noise:0};}
 const ballSpeed=(hits:number)=>90+hits*9;
 export function tickIntro(s:Campaign,dt:number,input:Input,credit:(n:number)=>void,thermal:ThermalStats){
  const t=s.intro;t.elapsed+=dt;s.time+=dt;s.roundTime+=dt;
- if(t.hits===0&&t.elapsed>=7&&t.narration===FIRST_LIGHT_LINE)speak(s,APPROACH_LINE);
+ if(t.hits===0&&t.elapsed>=APPROACH_AT&&t.narration===FIRST_LIGHT_LINE)speak(s,APPROACH_LINE);
  const target=input.director?t.landing:input.target??s.player.y;
  const heatFactor=Math.max(0,Math.min(1,(t.hits-WARMTH_HIT+1)/5));
  const stats={...thermal,heatPerPixel:thermal.heatPerPixel*heatFactor};

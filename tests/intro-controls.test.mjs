@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PaddleControls} from '../src/rally/controls.ts';
 import {createCampaign,startRound,tick,parseCampaign,acknowledgeStory,cost} from '../src/rally/model.ts';
-import {introLight,introCharge,introSpeed,introBallVisibility,introPartnerVisibility,hitLines,INTRO_RETURNS,FIRST_LIGHT_LINE,APPROACH_LINE,HANDOFF_LINE} from '../src/rally/intro.ts';
+import {introLight,introCharge,introSpeed,introBallVisibility,introPartnerVisibility,introNarrationOpacity,hitLines,INTRO_RETURNS,FIRST_LIGHT_LINE,APPROACH_LINE,HANDOFF_LINE} from '../src/rally/intro.ts';
 const STEP=1/60;
 const run=(s,seconds,input)=>{for(let i=0;i<seconds*60;i++)tick(s,STEP,input);};
 test('keyboard release holds current position despite an old cursor target',()=>{const c=new PaddleControls();c.pointer(510,0,0,true);c.keyDown('w');assert.ok(c.target(320,STEP)<320);c.keyUp('w');assert.equal(c.target(300,STEP),300);assert.equal(c.pointer(510,0,0),false);assert.equal(c.target(300,STEP),300);});
@@ -11,7 +11,7 @@ test('deliberate pointer movement and touch can take over, while jitter and held
 const until=(s,condition,input={director:true},limit=600)=>{for(let i=0;i<limit*60&&!condition();i++)tick(s,STEP,input);assert.ok(condition(),'The expected awakening beat was not reached');};
 test('awareness precedes the approaching light, and first contact grants only a tiny movement',()=>{
  const s=createCampaign();startRound(s);const y=s.player.y;
- assert.equal(s.intro.narration,FIRST_LIGHT_LINE);run(s,7.5,{target:500});assert.equal(s.intro.narration,APPROACH_LINE);assert.equal(s.player.y,y);
+ assert.equal(s.intro.narration,FIRST_LIGHT_LINE);run(s,7.5,{target:500});assert.equal(introNarrationOpacity(s),0);run(s,2.5,{target:500});assert.equal(s.intro.narration,APPROACH_LINE);assert.equal(s.player.y,y);
  until(s,()=>s.intro.hits===1,{target:500});assert.equal(s.player.y,y);assert.ok(s.time>15);assert.equal(s.intro.narration,hitLines[0]);assert.equal(s.player.heat,0);
  assert.equal(introSpeed(s),7);run(s,1,{target:500});assert.ok(s.player.y>y&&s.player.y<=y+7.1);
 });
