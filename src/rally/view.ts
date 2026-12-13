@@ -1,24 +1,49 @@
 import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
 import { attributes, guide, storyBeats, clock, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
+const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
+/** k: CSS px per court unit. ox/oy: court offset in CSS px. rot: the court stands upright with your paddle at the bottom. */
+export interface View { rot: boolean; k: number; ox: number; oy: number; dpr: number; }
+export interface Float { x: number; y: number; text: string; life: number; }
+let view: View = { rot: false, k: 1, ox: 0, oy: 0, dpr: 1 };
+/** Size the bitmap to its box and fit the court between the top and bottom insets without distortion, upright when that makes it meaningfully larger. */
+export function fitCourt(canvas: HTMLCanvasElement, w: number, h: number, top = 0, bottom = 0) {
+    const room = Math.max(1, h - top - bottom), land = Math.min(w / W, room / H), port = Math.min(w / H, room / W), rot = port > land * 1.15, k = Math.max(.05, rot ? port : land);
+    const dpr = Math.min(2, window.devicePixelRatio || 1), bw = Math.max(1, Math.round(w * dpr)), bh = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== bw) canvas.width = bw;
+    if (canvas.height !== bh) canvas.height = bh;
+    view = { rot, k, ox: (w - (rot ? H : W) * k) / 2, oy: top + (room - (rot ? W : H) * k) / 2, dpr };
+    return view;
+}
+/** CSS px within the canvas for a court point. */
+export const toScreen = (x: number, y: number): [number, number] => view.rot ? [view.ox + y * view.k, view.oy + (W - x) * view.k] : [view.ox + x * view.k, view.oy + y * view.k];
+export const upright = () => view.rot;
+/** Court height under a CSS px point within the canvas. */
+export const courtY = (px: number, py: number) => view.rot ? (px - view.ox) / view.k : (py - view.oy) / view.k;
 export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: boolean, trail: {
     x: number;
     y: number;
-}[]) {
+}[], floats: Float[] = []) {
+    const { rot, k, dpr } = view, px = k * dpr, blur = (n: number) => n * Math.min(1.6, px);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a1013';
-    ctx.fillRect(0, 0, 1000, 570);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (rot) ctx.setTransform(0, -px, px, 0, view.ox * dpr, (view.oy + W * k) * dpr);
+    else ctx.setTransform(px, 0, 0, px, view.ox * dpr, view.oy * dpr);
     const light = introLight(s), learning = !s.intro.completed;
     if (s.intro.hits>0) {
         const glow = ctx.createRadialGradient(50, s.player.y, 10, 50, s.player.y, 100 + light * 850);
         glow.addColorStop(0, `rgba(135,180,120,${.025+light*.07+s.intro.flash*.06})`);
         glow.addColorStop(1, 'rgba(10,16,19,0)');
         ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, 1000, 570);
+        ctx.fillRect(-W, -W, W * 3, W * 3);
     }
     const court=Math.max(0,Math.min(1,(light-.25)/.35));
     ctx.strokeStyle = `rgba(170,195,160,${court * .2})`;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(24, 16, 952, 538);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(24, 16, 952, 538, 14);
+    ctx.stroke();
     ctx.setLineDash([6, 14]);
     ctx.beginPath();
     ctx.moveTo(500, 18);
@@ -29,7 +54,7 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
         ctx.fillStyle = `rgba(150,175,135,${(light - .3) * .1})`;
         for (let x = 60; x < 980; x += 65)
             for (let y = 45; y < 550; y += 65)
-                ctx.fillRect(x, y, 1, 1);
+                ctx.fillRect(x, y, 1.5, 1.5);
     }
     const prediction = guide(s);
     if (prediction && s.phase === 'rally' && s.storySeen >= s.story) {
@@ -55,6 +80,7 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
             ctx.stroke();
         }
     }
+    const venting: [number, number][] = [];
     for (const enemy of [false, true]) {
         const visibility=enemy?introPartnerVisibility(s):1;
         if (visibility === 0)
@@ -63,26 +89,27 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
         const p = enemy ? s.enemy : s.player, a = attributes(s, enemy), x = enemy ? 950 : 38;
         ctx.fillStyle = learning&&s.intro.hits===0?'#9aa895':heatColor(p.heat/a.capacity);
         ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur=p.locked?24:Math.min(22,p.heat/a.capacity*18)+(!enemy?s.intro.flash*24:0);
-        ctx.fillRect(x, p.y - a.height / 2, 12, a.height);
+        ctx.shadowBlur=blur(p.locked?24:Math.min(22,p.heat/a.capacity*18)+(!enemy?s.intro.flash*24:0));
+        ctx.beginPath();
+        ctx.roundRect(x, p.y - a.height / 2, 12, a.height, 4);
+        ctx.fill();
         ctx.shadowBlur = 0;
         if (s.story >= 2||learning&&s.intro.hits>=9) {
             ctx.fillStyle = '#ffffff16';
             ctx.fillRect(enemy ? 970 : 24, p.y - a.height / 2, 3, a.height);
             ctx.fillStyle = learning&&s.intro.hits===0?'#9aa895':heatColor(p.heat/a.capacity);
             ctx.fillRect(enemy ? 970 : 24, p.y - a.height / 2, 3, a.height * Math.min(1, p.heat / a.capacity));
-            if (p.locked) {
-                ctx.font = '12px monospace';
-                ctx.textAlign = enemy ? 'right' : 'left';
-                ctx.fillStyle = '#ff795f';
-                ctx.fillText('VENTING', enemy ? 940 : 60, p.y);
-            }
+            if (p.locked)
+                venting.push([enemy ? 900 : 100, p.y]);
         }
     }
     ctx.globalAlpha = 1;
+    // The ball keeps a legible size on every screen.
+    const radius = Math.max(4, Math.min(7, 6 * k)) / k;
     if (s.phase === 'rally' && s.storySeen >= s.story && (!learning || s.intro.wait === 0)) {
         ctx.strokeStyle = '#d9f8be';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = radius * .6;
+        ctx.lineCap = 'round';
         for (let i = 1; i < trail.length; i++) {
             if (Math.abs(trail[i].x - trail[i - 1].x) > 170)
                 continue;
@@ -97,28 +124,43 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
             const visibility=introBallVisibility(s,b.x);
             if(visibility===0)continue;
             ctx.globalAlpha=visibility;
-            const rect=ctx.canvas.getBoundingClientRect();
-            ctx.save();ctx.translate(b.x,b.y);ctx.scale(1000/Math.max(1,rect.width),570/Math.max(1,rect.height));
-            const radiusLight=16+light*10;
-            const glow=ctx.createRadialGradient(0,0,0,0,0,radiusLight);glow.addColorStop(0,'rgba(195,225,165,.13)');glow.addColorStop(1,'rgba(195,225,165,0)');ctx.fillStyle=glow;ctx.fillRect(-radiusLight,-radiusLight,radiusLight*2,radiusLight*2);ctx.restore();
+            const halo=(16+light*10)/k;
+            const glow=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,halo);glow.addColorStop(0,'rgba(195,225,165,.13)');glow.addColorStop(1,'rgba(195,225,165,0)');ctx.fillStyle=glow;ctx.fillRect(b.x-halo,b.y-halo,halo*2,halo*2);
             ctx.fillStyle = '#f0f8e9';
             ctx.shadowColor = '#d8f4c2';
-            ctx.shadowBlur = learning ? 10 + light * 14 : 10;
+            ctx.shadowBlur = blur(learning ? 10 + light * 14 : 10);
             ctx.beginPath();
-            const radius = rect.width < 600 ? 3.5 : 5;
-            ctx.ellipse(b.x, b.y, radius * 1000 / Math.max(1, rect.width), radius * 570 / Math.max(1, rect.height), 0, 0, Math.PI * 2);
+            ctx.arc(b.x, b.y, radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
         }
     }
     ctx.globalAlpha=1;
+    // Text is drawn in screen space so it stays upright and legible at any scale.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 11px ${MONO}`;
+    ctx.fillStyle = '#ff795f';
+    for (const [x, y] of venting) {
+        const [sx, sy] = toScreen(x, y);
+        ctx.fillText('VENTING', sx, sy);
+    }
+    ctx.font = `700 ${Math.round(Math.max(12, Math.min(16, 24 * k)))}px ${MONO}`;
+    for (const f of floats) {
+        const [sx, sy] = toScreen(f.x, f.y);
+        ctx.globalAlpha = Math.min(1, f.life * 1.8) * (learning ? .45 + light * .55 : 1);
+        ctx.fillStyle = '#c4f795';
+        ctx.fillText(f.text, sx, sy - 14 - (1 - f.life) * 30);
+    }
+    ctx.globalAlpha = 1;
     if (paused) {
         ctx.fillStyle = '#0a1013a0';
-        ctx.fillRect(0, 0, 1000, 570);
+        ctx.fillRect(0, 0, ctx.canvas.width / dpr, ctx.canvas.height / dpr);
         ctx.fillStyle = '#b3c3af';
-        ctx.textAlign = 'center';
-        ctx.font = '17px monospace';
-        ctx.fillText('PAUSED', 500, 285);
+        ctx.font = `17px ${MONO}`;
+        const [sx, sy] = toScreen(500, 285);
+        ctx.fillText('PAUSED', sx, sy);
     }
 }
 export function journal(s: Campaign) { return storyBeats.slice(0, s.storySeen).map((b, i) => `<article><small>0${i + 1}</small><h3>${b.title}</h3><p>${b.text.replaceAll('\n', '<br>')}</p></article>`).join('') || '<p>The court has not spoken yet.</p>'; }

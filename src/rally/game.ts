@@ -3,9 +3,31 @@ import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlock
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
-import { drawCourt, journal } from './view.ts';
+import { drawCourt, journal, fitCourt, toScreen, courtY, upright, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+// 24-unit stroke icons.
+const icon: Record<Stat | 'menu' | 'pause' | 'back' | 'improve' | 'heat', string> = {
+    recovery: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
+    endurance: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+    capacity: 'M7 6h10v15H7zM10 3h4v3M10 11h4M10 16h4',
+    analysis: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
+    reach: 'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+    drive: 'M5 6l6 6-6 6M13 6l6 6-6 6',
+    attack: 'M4 18C6 8 14 5 20 11M20 5v6h-6',
+    bank1: 'M4 4l8 14 8-14M3 21h18',
+    bank2: 'M2 4l5 14 5-14 5 14 5-14M2 21h20',
+    income: 'M13 2L4 14h7l-1 8 9-12h-7z',
+    automation: 'M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 4v4M9.5 13v1.5M14.5 13v1.5',
+    sync: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    pause: 'M8 5v14M16 5v14',
+    back: 'M15 5l-7 7 7 7',
+    improve: 'M12 20V9M7 14l5-5 5 5M5 4h14',
+    heat: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 0-3 0-5 0-8z'
+};
+const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function replay(el: HTMLElement, className: string) { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); }
 const markup = new Map<string, string>();
 const html = (selector: string, value: string) => {
     if (markup.get(selector) !== value) {
@@ -36,10 +58,12 @@ let live = load(), state = live, sandbox = false, director = false, paused = fal
     x: number;
     y: number;
 }[] = [], seenReturns = 0;
-$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><button id="opening-menu" class="menu-entry" aria-label="Open menu">Menu<small data-dev-label>Dev mode on</small></button><div><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header><span class="wordmark">PADDLE POWER<span>INCREMENTAL</span></span><div class="score" aria-label="Shared rally returns"><b id="player-score">0</b><span>returns</span></div><button id="menu-open" class="menu-entry" aria-label="Open menu"><span aria-hidden="true">Ⅱ</span><small data-dev-label>Dev mode on</small></button></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
-<section class="arena"><canvas id="rally-canvas" width="1000" height="570" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="story-overlay" class="center story" hidden><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Serve ↗</button></div><div class="board-top"><span id="volley"></span><span id="court-status"></span></div><div class="board-bottom"><span id="player-heat"></span><span id="enemy-heat"></span></div></section>
-<footer><div class="play-tools"><span id="controls">Drag to move · W / S · Space pauses</span><button id="focus" hidden>Cool [E]</button><button id="operator" hidden>Assistant off</button><button id="generator" hidden>Shared circuit</button></div><div id="progress-bar" hidden><div><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><button id="improve">Improve <span id="upgrade-count"></span> ↗</button></div><div id="quiet-hint"></div></footer></main>
-<section id="workshop" class="state-screen" data-screen="workshop" hidden><div class="sheet-head"><div><small id="workshop-signal">A LITTLE HELP</small><h2>Make the next return.</h2></div><button id="workshop-close" aria-label="Return to court">←</button></div><p class="sheet-note">Your rally waits here. Every return helps both of you grow. A miss keeps everything you gathered.</p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><button id="acquire-open">Link another court</button></div></section>
+let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownReturns = 0;
+const tipsShown = new Set<string>();
+$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><div id="heat-gauge" class="heat-gauge" hidden><span class="flame">${svg(icon.heat)}</span><span class="meter"><i id="heat-fill"></i></span></div></div><div class="hud-center"><div class="score" aria-label="Shared rally returns"><b id="player-score">0</b><span>returns</span></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
+<section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Serve</button></div></section>
+<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div><button id="improve" class="improve" hidden>${svg(icon.improve)}<span>Improve</span><span id="upgrade-count"></span></button></footer></main>
+<section id="workshop" class="state-screen" data-screen="workshop" hidden><div class="sheet-head"><button id="workshop-close" class="back" aria-label="Return to court">${svg(icon.back)}</button><div class="sheet-title"><small id="workshop-signal">A LITTLE HELP</small><h2>Make the next return.</h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div></div><p class="sheet-note">Your rally waits here. Every return helps both of you grow. A miss keeps everything you gathered.</p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></section>
 <section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
@@ -103,8 +127,7 @@ function render() {
     const presence=s.intro.completed&&s.intro.hits<INTRO_RETURNS?1:s.intro.handoff;
     document.documentElement.style.setProperty('--intro-light',String(light));
     document.documentElement.style.setProperty('--game-presence',String(presence));
-    document.documentElement.style.setProperty('--court-presence',String(Math.max(0,Math.min(1,(light-.25)/.35))));
-    for(const selector of ['.wordmark','.score'])$(selector).style.visibility=presence===0?'hidden':'visible';
+    $('.score').style.visibility=presence===0?'hidden':'visible';
     const narration=$('#intro-narration');
     if(narration.textContent!==s.intro.narration)narration.textContent=s.intro.narration;
     narration.hidden=pending||s.phase!=='rally'||s.intro.completed&&s.intro.narrationAge>=11;
@@ -121,48 +144,66 @@ function render() {
     $('#sandbox-label').textContent = director ? 'DIRECTOR SANDBOX' : 'STORY PREVIEW · career untouched';
     $('#speed-control').hidden = !director;
     $('#player-score').textContent = String(s.returns);
-    $('#capital').innerHTML = `${money(s.capital)} <small>e</small>`;
-    $('#progress-bar').hidden = s.story === 0 || pending;
+    if (s.returns > shownReturns) replay($('#player-score'), 'pop');
+    shownReturns = s.returns;
+    $('#capital').innerHTML = `${money(s.capital)}<small>e</small>`;
+    $('#shop-capital').textContent = money(s.capital);
+    // The energy readout appears with the first touch of light; improvements arrive with the story.
+    $('#progress-bar').hidden = !s.intro.hits && !s.intro.completed || pending;
+    $('#improve').hidden = s.story === 0 || pending;
     $('#story-overlay').hidden = !pending;
     $('#result-overlay').hidden = s.phase !== 'break' || pending;
-    $('#controls').hidden=pending||!s.intro.completed&&s.intro.hits===0;
-    $('#controls').textContent=promptDevice==='keyboard'?'↑ / ↓ or W / S · Esc pause':'Drag to move · pause above';
     if (pending) {
         const beat = storyBeats[s.storySeen];
         $('#story-title').textContent = beat.title;
         $('#story-text').textContent = beat.text;
+        html('#chapters', storyBeats.map((_, i) => `<i class="${i < s.storySeen ? 'seen' : i === s.storySeen ? 'now' : ''}"></i>`).join(''));
     }
     if (s.phase === 'break') {
         const r = s.lastResult;
         $('#result-title').textContent = r ? 'The rhythm rests.' : 'Ready.';
         $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
     }
-    $('#volley').textContent = s.story===0 ? (s.intro.hits ? `${s.capital} e` : '') : s.phase === 'rally' ? `${s.returns} returns` : '';
     $('#court-status').textContent = paused ? 'PAUSED' : sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
-    $('#return-pay').textContent = s.phase === 'rally' ? `+${money(s.roundIncome)} e this volley` : '';
+    $('#return-pay').textContent = s.phase === 'rally' && s.intro.completed && s.roundIncome ? `+${money(s.roundIncome)} this volley` : '';
+    const you = attributes(s, false), heat = Math.min(1, s.player.heat / you.capacity);
+    $('#heat-gauge').hidden = !(s.story >= 2 || !s.intro.completed && s.intro.hits >= 9) || pending;
+    $('#heat-gauge').dataset.level = s.player.locked ? 'locked' : heat > .85 ? 'hot' : heat > .5 ? 'warm' : 'cool';
+    $('#heat-fill').style.width = `${heat * 100}%`;
     $('#focus').hidden = s.story < 3;
-    $('#focus').textContent = s.focusCooldown > 0 ? `Cool · ${Math.ceil(s.focusCooldown)}s` : 'Cool';
+    $('#focus-label').textContent = s.focusCooldown > 0 ? `${Math.ceil(s.focusCooldown)}s` : 'Cool';
+    $('#focus').style.setProperty('--cd', String(Math.min(1, s.focusCooldown / 24)));
     $('#focus').toggleAttribute('disabled', s.focusCooldown > 0 || s.phase !== 'rally' || pending);
     $('#operator').hidden = !s.levels.automation;
-    $('#operator').textContent = operator ? 'Assistant on' : 'Assistant off';
+    $('#operator-label').textContent = operator ? 'Assistant on' : 'Assistant off';
     $('#operator').classList.toggle('active', operator);
     $('#generator').hidden = !s.levels.sync;
-    $('#generator').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
-    for (const enemy of [false, true]) {
-        const p = enemy ? s.enemy : s.player, a = attributes(s, enemy);
-        $(enemy ? '#enemy-heat' : '#player-heat').textContent = s.story >= 2 ? `${enemy ? 'THEM' : 'YOU'} · ${p.locked ? 'VENTING' : Math.round(p.heat / a.capacity * 100) + '% heat'}` : '';
-    }
+    $('#generator-label').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
+    $('#generator').classList.toggle('active', s.synchronized);
     const available = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k));
-    const count = available.filter(k => s.capital >= cost(s, k) && s.levels[k] < cap(s, k)).length;
+    const ready = (k: Stat) => s.capital >= cost(s, k) && s.levels[k] < cap(s, k);
+    const count = available.filter(ready).length;
     $('#upgrade-count').textContent = count ? String(count) : '';
-    html('#training', available.map((k,i) => `<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p><em>${upgradeEffect(s, k)}</em></span><strong>${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong></button>`).join(''));
+    html('#training', available.map((k,i) => `<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span class="stat-icon">${svg(icon[k])}</span><span class="stat-body"><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p>${upgradeEffect(s, k) === stats[k].description ? '' : `<em>${upgradeEffect(s, k)}</em>`}</span><strong class="price">${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong><span class="fill"></span></button>`).join(''));
+    for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', ready(k)); b.classList.toggle('maxed', s.levels[k] >= cap(s, k)); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
     $('#ownership').hidden = s.story < 6;
     $('#acquire-open').textContent = 'Link another court';
     $('#control-label').textContent = `${s.control.toFixed(1)} / ${controlTarget(s)} connection · ${money(takeoverCost(s))} e to link a court`;
+    $('#control-fill').style.width = `${Math.min(1, s.control / controlTarget(s)) * 100}%`;
     $('#acquire-open').toggleAttribute('disabled', s.control < controlTarget(s) || s.capital < takeoverCost(s));
+    // Controls are taught once, in context: the hint waits for the first deliberate move after movement awakens.
+    const teach = screen === 'playing' && !pending && !sandbox && !s.intro.completed && s.intro.hits > 0 && !taught;
+    $('#move-hint').hidden = !teach;
+    if (teach) {
+        const [x, y] = toScreen(130, s.player.y), hint = $('#move-hint');
+        hint.style.left = `${x}px`; hint.style.top = `${y}px`; hint.dataset.axis = upright() ? 'x' : 'y';
+    }
+    // Tips appear once, when they first become relevant, then fade.
     const prediction = s.phase === 'rally' ? guide(s) : null;
     const forecastHint = prediction && prediction.landing === null ? (s.levels.bank2 ? 'This shot goes beyond two wall bounces.' : s.levels.bank1 ? 'Two wall bounces. A deeper forecast is needed.' : 'The wall hides this landing. Research a one-bounce forecast.') : null;
-    $('#quiet-hint').textContent = !s.intro.completed ? '' : s.story >= 2 && !pending ? (s.player.locked ? 'Let it cool. The drive will restart.' : s.synchronized ? 'The rhythm is carrying itself.' : forecastHint ?? 'Moving heats the drive. Heat adds speed. Stop before it burns.') : '';
+    const tip = !s.intro.completed ? '' : s.story >= 2 && !pending ? (s.player.locked ? 'Let it cool. The drive will restart.' : s.synchronized ? 'The rhythm is carrying itself.' : forecastHint ?? 'Moving heats the drive. Heat adds speed. Stop before it burns.') : '';
+    if (tip && screen === 'playing' && !director && !tipsShown.has(tip)) { tipsShown.add(tip); $('#quiet-hint').textContent = tip; tipTime = 6; }
+    $('#quiet-hint').classList.toggle('show', tipTime > 0);
     $('#career-time').textContent = `${clock(s.time)} · ${s.takeovers} courts linked · ${s.sharedReturns} shared returns`;
     html('#journal-entries', journal(s));
 }
@@ -214,7 +255,9 @@ $('#acquire-open').onclick = () => {
     }
 };
 function pointerInput(e: PointerEvent, pressed = false) { if (screen !== 'playing' || director || state.synchronized)
-    return; const rect = canvas.getBoundingClientRect(); const y = (e.clientY - rect.top) / rect.height * 570; if (paddleInput.pointer(y, e.movementX, e.movementY, pressed)){operator = false;inputDevice(e.pointerType==='touch'?'touch':'pointer');} }
+    return; const rect = canvas.getBoundingClientRect(); const y = courtY(e.clientX - rect.left, e.clientY - rect.top); if (paddleInput.pointer(y, e.movementX, e.movementY, pressed)){operator = false;inputDevice(e.pointerType==='touch'?'touch':'pointer');learnMovement();} }
+/** Movement only counts as learned once the paddle is awake enough to move. */
+function learnMovement() { if (state.intro.hits > 0 || state.intro.completed) taught = true; }
 canvas.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons)
     pointerInput(e); };
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); pointerInput(e, true); canvas.focus(); };
@@ -267,7 +310,7 @@ window.addEventListener('keydown', e => {
   if(usable(el)){e.preventDefault();if(!e.repeat){el.focus({preventScroll:true});el.click();}return;}
  }
  if(screen!=='playing')return;
- if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);if(!director)operator=false;}
+ if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);learnMovement();if(!director)operator=false;}
 });
 window.addEventListener('keyup', e => paddleInput.keyUp(e.key));
 window.addEventListener('blur', () => { paddleInput.suspend(state.player.y); if (!sandbox && !(operator && state.levels.automation) && !state.synchronized)
@@ -364,7 +407,9 @@ $('#export-report').onclick = () => {
 function frame(now: number) {
     const elapsed = Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000 || 0);
     previous = now;
+    const dt = Math.min(.1, elapsed), capital = state.capital;
     if (!paused && screen === 'playing') {
+        tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
         while (accumulator >= STEP) {
             if (director)
@@ -386,6 +431,17 @@ function frame(now: number) {
             seenReturns = state.returns;
             beep(state.ball.vx > 0 ? 360 : 240);
         }
+        // Energy rises from the paddle that earned it. Payments close together share one number.
+        if (!director) gained += Math.max(0, state.capital - capital);
+        floatTime -= dt;
+        if (gained >= 1 && floatTime <= 0) {
+            const b = [state.ball, ...state.echoes].reduce((a, c) => Math.min(c.x, 1000 - c.x) < Math.min(a.x, 1000 - a.x) ? c : a);
+            if (state.intro.completed || b.x < 500) floats.push({ x: Math.max(110, Math.min(890, b.x)), y: b.y, text: `+${money(gained)}`, life: 1 });
+            gained = 0; floatTime = .25;
+            if (floats.length > 12) floats.shift();
+        }
+        for (const f of floats) f.life -= dt * 1.1;
+        floats = floats.filter(f => f.life > 0);
     }
     uiTime += elapsed;
     saveTime += elapsed;
@@ -405,8 +461,18 @@ function frame(now: number) {
     else
         trail = [];
     if (screen === 'playing' || screen === 'signal')
-        drawCourt(ctx, state, paused, trail);
+        drawCourt(ctx, state, paused, trail, floats);
     requestAnimationFrame(frame);
 }
+// The canvas fills the screen; the court fits between the HUD and the dock unless the layout floats them over its margins.
+function layout() {
+    const arena = $('.arena'), reserve = getComputedStyle(arena).getPropertyValue('--reserve').trim() !== '0';
+    const top = reserve ? $('.hud').offsetHeight + $('#sandbox-banner').offsetHeight : 0, bottom = reserve ? $('.dock').offsetHeight : 0;
+    arena.style.setProperty('--top', `${top}px`); arena.style.setProperty('--bottom', `${bottom}px`);
+    fitCourt(canvas, arena.clientWidth, arena.clientHeight, top, bottom);
+    arena.toggleAttribute('data-upright', upright());
+}
+const resizes = new ResizeObserver(layout);
+for (const el of [canvas, $('.hud'), $('#sandbox-banner'), $('.dock')]) resizes.observe(el);
 setScreen('opening');
 requestAnimationFrame(frame);

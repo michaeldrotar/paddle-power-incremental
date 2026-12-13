@@ -39,3 +39,12 @@ test('contact awakens the paddle, and missed light becomes part of the story on 
 test('the final charge flows into a live partner return without a serve or screen change',async({page})=>{
  const seed=createCampaign();seed.intro.hits=INTRO_RETURNS-1;seed.intro.illumination=.95;seed.intro.elapsed=290;seed.intro.landing=285;await seedCareer(page,seed);await page.clock.install();await page.goto('/');await page.locator('#play').click();await page.clock.runFor(13000);await expect(page.locator('#intro-narration')).toHaveText(HANDOFF_LINE);await expect(page.locator('#result-overlay')).toBeHidden();await expect(page.locator('#opening')).toBeHidden();await expect(page.locator('.score')).toBeVisible();await page.screenshot({path:'test-results/paddle-handoff.png',fullPage:true});await page.clock.runFor(2100);const saved=await readSave(page);expect(saved.intro.completed).toBe(true);expect(saved.round).toBe(1);expect(saved.ball.vx).toBeLessThan(0);
 });
+test('phones get an upright court that follows a sideways drag',async({page})=>{
+ const s=createCampaign();s.intro.completed=true;s.story=3;s.storySeen=3;await seedCareer(page,s);await page.setViewportSize({width:390,height:844});await page.clock.install();await page.goto('/');await page.locator('#play').click();
+ const box=(await page.locator('#rally-canvas').boundingBox())!;await page.mouse.move(box.x+box.width*.15,box.y+box.height*.5);await page.mouse.down();await page.mouse.move(box.x+box.width*.1,box.y+box.height*.5,{steps:4});
+ await page.clock.runFor(1200);await page.mouse.up();await page.keyboard.press('Escape');expect((await readSave(page)).player.y).toBeLessThan(200);
+});
+test('the opening teaches movement once it awakens, then gets out of the way',async({page})=>{
+ const seed=createCampaign();seed.intro.hits=1;seed.intro.illumination=.1;seed.intro.elapsed=12;await seedCareer(page,seed);await page.goto('/');await page.locator('#play').click();
+ await expect(page.locator('#move-hint')).toBeVisible();await page.keyboard.down('s');await page.keyboard.up('s');await expect(page.locator('#move-hint')).toBeHidden();
+});

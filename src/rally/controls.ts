@@ -1,5 +1,6 @@
 export type ControlMode = 'keyboard' | 'pointer';
-export const movementKeys = new Set(['w', 's', 'arrowup', 'arrowdown']);
+// Left and right serve the upright court on portrait screens.
+export const movementKeys = new Set(['w', 's', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 /** Only deliberate input changes modes; layout changes and volley resets do not. */
 export class PaddleControls {
     mode: ControlMode = 'keyboard';
@@ -17,7 +18,7 @@ export class PaddleControls {
             return false;
     } this.mode = 'pointer'; this.pointerTarget = Math.max(20, Math.min(550, y)); this.mouseTravel = 0; return true; }
     target(y: number, dt: number) { if (this.mode === 'pointer')
-        return this.pointerTarget; const up = this.held.has('w') || this.held.has('arrowup'); const down = this.held.has('s') || this.held.has('arrowdown'); return y + (Number(down) - Number(up)) * 1000 * dt; }
+        return this.pointerTarget; const up = this.held.has('w') || this.held.has('arrowup') || this.held.has('arrowleft'); const down = this.held.has('s') || this.held.has('arrowdown') || this.held.has('arrowright'); return y + (Number(down) - Number(up)) * 1000 * dt; }
     rebase(y: number) { this.pointerTarget = y; this.mouseTravel = 0; }
     suspend(y: number) { this.held.clear(); this.rebase(y); }
 }
