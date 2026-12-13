@@ -50,9 +50,14 @@ export function directorDecisions(s: Campaign, policy: Policy) {
         s.storySeen = s.story;
     if (s.player.heat > attributes(s, false).capacity * .7)
         useFocus(s);
-    if (s.control >= controlTarget(s) && s.capital >= takeoverCost(s) && (!unlocked(s, 'sync') || s.levels.sync > 0))
+    // Linking courts arrives with the story, as it does for a player.
+    const linking = s.story >= 6 && (!unlocked(s, 'sync') || s.levels.sync > 0);
+    if (linking && s.control >= controlTarget(s) && s.capital >= takeoverCost(s))
         takeover(s, (['wall', 'trickster', 'marathon', 'press'] as Style[])[s.rival % 4]);
-    const weights: Record<Stat, number> = { recovery: 2, endurance: 2, capacity: 1, drive: .8, reach: 1, analysis: 1.4, bank1: .5, bank2: .35, attack: 1, income: .8, automation: 2.5, sync: 3 };
+    const weights: Record<Stat, number> = { recovery: 2, endurance: 2, capacity: 1, drive: .8, reach: 1, analysis: 1.4, bank1: .5, bank2: .35, attack: 1, income: .8, automation: 2.5, sync: 3, orbSpeed: .6, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0 };
+    // A stronger partner only pays once the rally is shared.
+    if (s.levels.automation)
+        Object.assign(weights, { mateDrive: 1.6, mateReach: 1, mateCooling: 1.6, mateSight: 1.2 });
     if (policy === 'adaptive') {
         weights[s.enemyStyle === 'trickster' ? 'analysis' : s.enemyStyle === 'wall' ? 'attack' : 'endurance'] = 3;
     }
@@ -65,10 +70,11 @@ export function directorDecisions(s: Campaign, policy: Policy) {
         weights.recovery = 3;
         weights.capacity = 1.6;
     }
-    const reserve = s.control >= controlTarget(s) * .7 && (!unlocked(s, 'sync') || s.levels.sync > 0) ? takeoverCost(s) * .8 : 0;
+    const reserve = linking && s.control >= controlTarget(s) * .7 ? takeoverCost(s) * .8 : 0;
     const candidates = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k) && s.levels[k] < cap(s, k));
     candidates.sort((a, b) => cost(s, a) / weights[a] - cost(s, b) / weights[b]);
-    const pick = candidates[0];
+    // Like a player following the story, save for the assistant as soon as it is offered.
+    const pick = unlocked(s, 'automation') && !s.levels.automation ? 'automation' : candidates[0];
     if (pick && s.capital - cost(s, pick) >= reserve)
         buy(s, pick);
 }
@@ -86,7 +92,7 @@ export function recordSample(report: SimReport, label?: string) {
     if (label)
         report.checkpoints.push({ label, state: structuredClone(s) });
 }
-export function finishReport(r: SimReport, wallMs: number) { const s = r.state; r.simulatedSeconds = s.time; r.wallMs = wallMs; r.wins = s.wins; r.losses = s.losses; r.bestRally = s.bestRally; r.longestRound = s.longestRound; r.takeovers = s.takeovers; r.enemyPurchases = s.enemyBuys; r.playerPurchases = s.purchases; r.strategyCounts = { ...s.strategyCounts }; r.takeoverAt = [...s.takeoverAt]; return r; }
+export function finishReport(r: SimReport, wallMs: number) { const s = r.state; r.simulatedSeconds = s.time; r.wallMs = wallMs; r.wins = s.wins; r.losses = s.losses; r.bestRally = s.bestRally; r.longestRound = s.longestRound; r.takeovers = s.takeovers; r.enemyPurchases = s.levels.mateDrive + s.levels.mateReach + s.levels.mateCooling + s.levels.mateSight; r.playerPurchases = s.purchases; r.strategyCounts = { ...s.strategyCounts }; r.takeoverAt = [...s.takeoverAt]; return r; }
 export function runSimulation(options: SimOptions, onProgress?: (r: SimReport) => void) {
     const start = performance.now(), r = makeReport(options), count = Math.round(options.hours * 3600 / STEP);
     recordSample(r, 'Opening serve');

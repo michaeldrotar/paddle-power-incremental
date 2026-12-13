@@ -43,7 +43,7 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
 .heat-gauge[data-level="warm"] i{background:var(--warm)}.heat-gauge[data-level="hot"] i,.heat-gauge[data-level="locked"] i{background:var(--hot)}
 .heat-gauge[data-level="hot"] .flame,.heat-gauge[data-level="locked"] .flame{color:var(--hot)}.heat-gauge[data-level="locked"] .flame{animation:blink .5s steps(2) infinite}
 .score{display:flex;align-items:baseline;gap:8px;opacity:var(--game-presence,1);transition:opacity 250ms ease}
-.score b{display:inline-block;font:600 34px/1 var(--mono);color:#eef6e8;font-variant-numeric:tabular-nums}.score>span{font:10px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#7f917b}
+.score b{display:inline-block;font:600 34px/1 var(--mono);color:#eef6e8;font-variant-numeric:tabular-nums}#enemy-score{color:#a9bba3}#enemy-score:empty{display:none}.score>span{font:10px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#7f917b}
 #court-status{font:700 9px/1 var(--mono);letter-spacing:.2em;color:#132014;background:var(--green);padding:4px 9px;border-radius:999px}#court-status:empty{display:none}
 .menu-entry{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-width:46px;min-height:46px;padding:0 13px;border:1px solid var(--edge);border-radius:14px;background:#111b16cc;color:#b6c8ad;font-size:19px}
 .menu-entry:hover:enabled{background:#1a2820;border-color:#4b6450;color:#eef5e8}
@@ -105,6 +105,7 @@ button.ability:hover:enabled{background:none;border:0}
 #workshop-close:hover:enabled{background:#d6ffb0;border:0}
 .sheet-note{margin:0 0 18px;font-size:13px;line-height:1.6;color:#93a58b}.sheet-note:empty{display:none}
 #training{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#training .track{grid-column:1/-1;margin:14px 0 0;font:600 10px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#8fa884}#training .track:first-child{margin-top:0}
 #training button{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:12px 14px;align-items:start;min-height:150px;padding:16px;text-align:left;border:1px solid #2c3d31;border-radius:18px;background:var(--panel);overflow:hidden;transition:border-color .15s,background .15s}
 #training button:hover:enabled{background:#16241b;border-color:#9abd87}
 #training button:disabled{opacity:1;cursor:default}

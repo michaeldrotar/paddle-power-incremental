@@ -1,7 +1,9 @@
 import {moveHeatedPaddle} from './thermal.ts';
 export {updateHeat} from './thermal.ts';
 import { createIntro, beginIntro, tickIntro, advanceIntroPresentation, introDriveFactor, hitLines, INTRO_RETURNS, APPROACH_AT, APPROACH_LINE, type Introduction } from './intro.ts';
-export type Stat = 'drive' | 'reach' | 'endurance' | 'recovery' | 'capacity' | 'attack' | 'analysis' | 'bank1' | 'bank2' | 'income' | 'automation' | 'sync';
+export type Stat = 'drive' | 'reach' | 'endurance' | 'recovery' | 'capacity' | 'attack' | 'analysis' | 'bank1' | 'bank2' | 'income' | 'automation' | 'sync' | 'mateDrive' | 'mateReach' | 'mateCooling' | 'mateSight' | 'orbSpeed';
+/** Who an upgrade grows: you, the partner across the court, or the orb between you. */
+export type Track = 'you' | 'partner' | 'orb';
 export type Stance = 'patient' | 'pressure' | 'precision';
 export type Rig = 'flywheel' | 'capacitor' | 'lens';
 export type Style = 'press' | 'wall' | 'trickster' | 'marathon';
@@ -65,10 +67,6 @@ export interface Campaign {
     breakTime: number;
     round: number;
     enemyStyle: Style;
-    enemyLevels: Record<Stat, number>;
-    enemyBudget: number;
-    enemySpent: number;
-    enemyBuys: number;
     wins: number;
     losses: number;
     bestRally: number;
@@ -97,19 +95,25 @@ export const stats: Record<Stat, {
     name: string;
     base: number;
     description: string;
+    track: Track;
 }> = {
-    recovery: { name: 'Cooling fins', base: 12, description: 'Shed heat faster. Standing still cools four times as fast as moving.' },
-    endurance: { name: 'Low-friction bearings', base: 24, description: 'Generate less heat for every pixel you actually travel.' },
-    capacity: { name: 'Heat reservoir', base: 42, description: 'Hold more heat before shutdown. A wider safe operating window.' },
-    analysis: { name: 'Landing guide', base: 35, description: 'See a broad landing band. Each level narrows it; level 6 is exact.' },
-    reach: { name: 'Longer paddle', base: 38, description: 'Add 7 px of coverage. Intercept balls with less travel.' },
-    drive: { name: 'Efficient drive', base: 48, description: 'Travel 8% faster and generate 3% less heat per pixel.' },
-    attack: { name: 'Resonant returns', base: 64, description: 'Add energy and a gentle curve to each return. Grow your forecast alongside the rhythm.' },
-    bank1: { name: 'One-bounce forecast', base: 650, description: 'Keep the landing guide after one wall bounce. Requires a landing guide.' },
-    bank2: { name: 'Two-bounce forecast', base: 4800, description: 'Forecast through two wall bounces. A major leap in foresight.' },
-    income: { name: 'Energy recovery', base: 110, description: 'Recover 12% more energy from every shared return.' },
-    automation: { name: 'Paddle assistant', base: 650, description: 'Let go. An assistant follows your guide, obeying the same heat and speed limits.' },
-    sync: { name: 'Close the circuit', base: 9000, description: 'Link both paddles. Three balls become a shared power source. Requires a linked court and sustainable cooling.' }
+    recovery: { name: 'Cooling fins', base: 12, description: 'Shed heat faster. Standing still cools four times as fast as moving.', track: 'you' },
+    endurance: { name: 'Low-friction bearings', base: 24, description: 'Generate less heat for every pixel you actually travel.', track: 'you' },
+    capacity: { name: 'Heat reservoir', base: 42, description: 'Hold more heat before shutdown. A wider safe operating window.', track: 'you' },
+    analysis: { name: 'Landing guide', base: 35, description: 'See a broad landing band. Each level narrows it; level 6 is exact.', track: 'you' },
+    reach: { name: 'Longer paddle', base: 38, description: 'Add 7 px of coverage. Intercept balls with less travel.', track: 'you' },
+    drive: { name: 'Efficient drive', base: 48, description: 'Travel 8% faster and generate 3% less heat per pixel.', track: 'you' },
+    attack: { name: 'Resonant returns', base: 64, description: 'Add energy and a gentle curve to each return. Grow your forecast alongside the rhythm.', track: 'you' },
+    bank1: { name: 'One-bounce forecast', base: 650, description: 'Keep the landing guide after one wall bounce. Requires a landing guide.', track: 'you' },
+    bank2: { name: 'Two-bounce forecast', base: 4800, description: 'Forecast through two wall bounces. A major leap in foresight.', track: 'you' },
+    automation: { name: 'Paddle assistant', base: 650, description: 'Let go. An assistant follows your guide, obeying the same heat and speed limits.', track: 'you' },
+    mateDrive: { name: 'Partner’s drive', base: 40, description: 'Your partner travels 8% faster and makes 3% less heat per pixel.', track: 'partner' },
+    mateReach: { name: 'Partner’s paddle', base: 35, description: 'Add 7 px to your partner’s paddle. It reaches more of your returns.', track: 'partner' },
+    mateCooling: { name: 'Partner’s cooling', base: 30, description: 'Your partner sheds heat faster, makes less of it and holds more before shutdown.', track: 'partner' },
+    mateSight: { name: 'Partner’s foresight', base: 55, description: 'Your partner reads the orb more exactly. Level 6 never misjudges it.', track: 'partner' },
+    orbSpeed: { name: 'Quicker orb', base: 20, description: 'Every new orb flies 8% faster. Harder for both of you to reach, and every exchange comes sooner.', track: 'orb' },
+    income: { name: 'Brighter orb', base: 110, description: 'Every return and point carries 12% more energy.', track: 'orb' },
+    sync: { name: 'Close the circuit', base: 9000, description: 'Link both paddles. Three orbs become a shared power source. Requires a linked court and sustainable cooling.', track: 'orb' }
 };
 export const styles: Record<Style, {
     name: string;
@@ -127,17 +131,17 @@ export const contracts: Record<Contract, {
     description: string;
 }> = { standard: { name: 'Open court', unlock: 0, description: 'Standard court.' }, longform: { name: 'Long rallies', unlock: 3, description: 'Long rallies.' }, momentum: { name: 'Fast serve', unlock: 6, description: 'Faster serves.' }, ricochet: { name: 'Bank shots', unlock: 12, description: 'Accelerating walls.' } };
 export const storyBeats = [
-    { title: 'You found each other.', text: 'That presence has been keeping the light alive until you could return it. Each touch leaves both of you a little stronger.\nThe warmth you gathered can become part of you. Start with cooling fins. There is no hurry.' },
+    { title: 'The light went dark.', text: 'The orb slipped past and its light went out. Another can be born whenever you are ready.\nSend the next one past the other side and its light becomes yours. Grow first: cooling fins steady you, a quicker orb is harder for both of you to reach.' },
     { title: 'The warmth is yours.', text: 'Moving turns your charge into heat. A little warmth carries you faster; too much asks you to rest.\nMove in small bursts. Settle between them. Better bearings will help you keep your rhythm.' },
     { title: 'Learn the way home.', text: 'You can feel the light approaching. Now learn where it will arrive.\nA broad landing band at first. Sharpen it as your awareness grows. Give yourself time to be there.' },
     { title: 'There is more than one way back.', text: 'The walls can carry the light too. Follow a rebound, then another.\nResonant returns gather more energy. Let your foresight grow with the paths you are making together.' },
-    { title: 'Let the rhythm carry you.', text: 'What once took all your attention is becoming familiar. An assistant can learn your movements and your sense of the light.\nLet it hold the rhythm. You can turn your attention to what this place might become.' },
+    { title: 'Let the rhythm carry you.', text: 'What once took all your attention is becoming familiar. An assistant can learn your movements and your sense of the light.\nLet it hold the rhythm. Points stop mattering then; long, quick volleys carry more. Help the one across from you keep up.' },
     { title: 'Make room for more light.', text: 'Every return has helped you find each other. Now your connection can reach farther.\nLink another court. With steady cooling, close the circuit and let several lights travel together.' },
     { title: 'The room is waking.', text: 'Two presences, moving in unison. What began as a flicker can sustain itself.\nKeep the warmth in balance. There is room for more of you.' }
 ];
-export const blankLevels = (): Record<Stat, number> => ({ drive: 0, reach: 0, endurance: 0, recovery: 0, capacity: 0, attack: 0, analysis: 0, bank1: 0, bank2: 0, income: 0, automation: 0, sync: 0 });
+export const blankLevels = (): Record<Stat, number> => ({ drive: 0, reach: 0, endurance: 0, recovery: 0, capacity: 0, attack: 0, analysis: 0, bank1: 0, bank2: 0, income: 0, automation: 0, sync: 0, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0, orbSpeed: 0 });
 const paddle = (): Paddle => ({ y: 285, heat: 0, speed: 0, locked: false, lockTime: 0, rest: 0, trips: 0, coasting: false });
-export function createCampaign(seed = 21413): Campaign { return { version: 4, intro: createIntro(), seed: seed >>> 0 || 1, time: 0, capital: 0, earned: 0, spent: 0, levels: blankLevels(), stance: 'patient', rig: 'flywheel', charter: 'flywheel', contract: 'standard', rival: 0, control: 0, playerScore: 0, enemyScore: 0, returns: 0, roundTime: 0, roundIncome: 0, player: paddle(), enemy: paddle(), ball: { x: 500, y: 285, vx: -330, vy: 135, spin: 0, noise: 0 }, echoes: [], phase: 'ready', breakTime: 0, round: 0, enemyStyle: 'press', enemyLevels: blankLevels(), enemyBudget: 0, enemySpent: 0, enemyBuys: 0, wins: 0, losses: 0, bestRally: 0, longestRound: 0, pointsThisRival: 0, takeovers: 0, purchases: 0, focus: 0, focusCooldown: 0, focusCount: 0, takeoverAt: [], strategyCounts: { press: 0, wall: 0, trickster: 0, marathon: 0 }, history: [], lastResult: null, winWindow: [], unlocks: [], story: 0, storySeen: 0, lastEnemyLanding: 285, lastPlayerLanding: 285, synchronized: false, syncEnergy: 0, sharedReturns: 0 }; }
+export function createCampaign(seed = 21413): Campaign { return { version: 4, intro: createIntro(), seed: seed >>> 0 || 1, time: 0, capital: 0, earned: 0, spent: 0, levels: blankLevels(), stance: 'patient', rig: 'flywheel', charter: 'flywheel', contract: 'standard', rival: 0, control: 0, playerScore: 0, enemyScore: 0, returns: 0, roundTime: 0, roundIncome: 0, player: paddle(), enemy: paddle(), ball: { x: 500, y: 285, vx: -330, vy: 135, spin: 0, noise: 0 }, echoes: [], phase: 'ready', breakTime: 0, round: 0, enemyStyle: 'press', wins: 0, losses: 0, bestRally: 0, longestRound: 0, pointsThisRival: 0, takeovers: 0, purchases: 0, focus: 0, focusCooldown: 0, focusCount: 0, takeoverAt: [], strategyCounts: { press: 0, wall: 0, trickster: 0, marathon: 0 }, history: [], lastResult: null, winWindow: [], unlocks: [], story: 0, storySeen: 0, lastEnemyLanding: 285, lastPlayerLanding: 285, synchronized: false, syncEnergy: 0, sharedReturns: 0 }; }
 export function random(s: Campaign) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 export function addEvent(s: Campaign, kind: string, text: string) {
     s.history.push({ time: s.time, kind, text });
@@ -146,7 +150,7 @@ export function addEvent(s: Campaign, kind: string, text: string) {
 }
 export function progressStory(s: Campaign) {
     const points = s.wins + s.losses;
-    const conditions = [(s.intro.completed && s.sharedReturns >= INTRO_RETURNS*2+4 || points >= 1), s.sharedReturns >= 48 || points >= 3, s.sharedReturns >= 64 || points >= 5, s.purchases >= 5 && (s.sharedReturns >= 80 || points >= 8), s.levels.analysis >= 2 && s.purchases >= 12, s.levels.automation > 0, s.levels.sync > 0];
+    const conditions = [points >= 1, s.sharedReturns >= 48 || points >= 3, s.sharedReturns >= 64 || points >= 5, s.purchases >= 5 && (s.sharedReturns >= 80 || points >= 8), s.levels.analysis >= 2 && s.purchases >= 12, s.levels.automation > 0, s.levels.sync > 0];
     while (s.story < conditions.length && conditions[s.story]) {
         addEvent(s, 'story', storyBeats[s.story].title);
         s.story++;
@@ -156,9 +160,9 @@ export function acknowledgeStory(s: Campaign) { s.storySeen = Math.min(s.story, 
 export function unlocked(s: Campaign, k: Stat) {
     if (s.levels[k] > 0)
         return true;
-    return k === 'recovery' ? s.story >= 1 : k === 'endurance' ? s.story >= 2 : ['capacity', 'analysis', 'reach'].includes(k) ? s.story >= 3 : ['drive', 'attack', 'bank1'].includes(k) ? s.story >= 4 && (k !== 'bank1' || s.levels.analysis > 0) : k === 'bank2' ? s.story >= 5 && s.levels.bank1 > 0 : k === 'automation' ? s.story >= 5 : k === 'income' ? s.story >= 5 : k === 'sync' ? s.story >= 6 && s.takeovers > 0 && s.levels.recovery >= 5 && s.levels.endurance >= 5 && s.levels.capacity >= 3 : false;
+    return k === 'recovery' || k === 'orbSpeed' ? s.story >= 1 : stats[k].track === 'partner' ? s.story >= 5 : k === 'endurance' ? s.story >= 2 : ['capacity', 'analysis', 'reach'].includes(k) ? s.story >= 3 : ['drive', 'attack', 'bank1'].includes(k) ? s.story >= 4 && (k !== 'bank1' || s.levels.analysis > 0) : k === 'bank2' ? s.story >= 5 && s.levels.bank1 > 0 : k === 'automation' ? s.story >= 5 : k === 'income' ? s.story >= 5 : k === 'sync' ? s.story >= 6 && s.takeovers > 0 && s.levels.recovery >= 5 && s.levels.endurance >= 5 && s.levels.capacity >= 3 : false;
 }
-export function cap(s: Campaign, k: Stat) { return ['bank1', 'bank2', 'sync'].includes(k) ? 1 : k === 'analysis' ? 6 : k === 'automation' ? 5 : k === 'reach' ? 18 : k === 'attack' ? 14 : 16 + s.takeovers * 2; }
+export function cap(s: Campaign, k: Stat) { return ['bank1', 'bank2', 'sync'].includes(k) ? 1 : k === 'analysis' || k === 'mateSight' ? 6 : k === 'automation' ? 5 : k === 'reach' ? 18 : k === 'attack' ? 14 : 16 + s.takeovers * 2; }
 export const cost = (s: Campaign, k: Stat) => Math.ceil(stats[k].base * 1.4 ** s.levels[k]);
 export function buy(s: Campaign, k: Stat) {
     if (!unlocked(s, k) || s.levels[k] >= cap(s, k) || s.capital < cost(s, k))
@@ -192,9 +196,6 @@ export function takeover(s: Campaign, nextStyle: Style, charter: Rig = s.charter
     s.playerScore = 0;
     s.enemyScore = 0;
     s.pointsThisRival = 0;
-    s.enemyLevels = blankLevels();
-    s.enemyBudget = 0;
-    s.enemySpent = 0;
     s.winWindow = [];
     s.enemyStyle = nextStyle;
     s.charter = charter;
@@ -208,12 +209,32 @@ export function takeover(s: Campaign, nextStyle: Style, charter: Rig = s.charter
 export function wageScale(s: Campaign) { return 1.36 ** s.rival * (1 + .12 * s.levels.income); }
 export function pay(s: Campaign, n: number) { n = Math.round(n * wageScale(s)); s.capital += n; s.earned += n; s.roundIncome += n; return n; }
 export const returnGrowth = (s: Campaign) => 1 + .6 * (1 - Math.exp(-s.sharedReturns / 300));
-export function attributes(s: Campaign, enemy: boolean) { const same = enemy && s.synchronized; const lv = enemy && !same ? s.enemyLevels : s.levels; const tier = 1.035 ** s.rival; return { speed: Math.min(2500, (enemy && !same ? 170 : 150) * returnGrowth(s) * 1.08 ** lv.drive * (enemy && !same ? tier : 1)), height: Math.min(210, (enemy && !same ? 84 : 76) + lv.reach * 7), capacity: 100 + lv.capacity * 18, cooling: 18 + lv.recovery * 4.5, heatPerPixel: .14 / (returnGrowth(s) * (1 + lv.endurance * .2)) * .97 ** lv.drive, authority: .45 + lv.attack * .04 }; }
+export function attributes(s: Campaign, enemy: boolean) {
+    const lv = s.levels;
+    // Your partner grows only through what you give it. On a closed circuit it shares your machinery.
+    if (enemy && !s.synchronized) return { speed: Math.min(2500, 150 * 1.08 ** lv.mateDrive), height: Math.min(210, 84 + lv.mateReach * 7), capacity: 100 + lv.mateCooling * 18, cooling: 18 + lv.mateCooling * 4.5, heatPerPixel: .14 / (1 + lv.mateCooling * .2) * .97 ** lv.mateDrive, authority: .45 };
+    return { speed: Math.min(2500, 150 * returnGrowth(s) * 1.08 ** lv.drive), height: Math.min(210, 76 + lv.reach * 7), capacity: 100 + lv.capacity * 18, cooling: 18 + lv.recovery * 4.5, heatPerPixel: .14 / (returnGrowth(s) * (1 + lv.endurance * .2)) * .97 ** lv.drive, authority: .45 + lv.attack * .04 };
+}
+/** How far the partner can misjudge a landing before foresight training. */
+export const partnerError = (s: Campaign) => Math.max(0, 24 - s.levels.mateSight * 4);
+export const serveSpeed = (s: Campaign) => (s.synchronized ? 330 : 180 + Math.min(150, s.sharedReturns * .6)) * 1.08 ** s.levels.orbSpeed;
+/** By hand the rally is Pong: points pay. Once the paddle plays itself, the rally is shared: long, quick volleys pay. */
+export const cooperative = (s: Campaign, input: Input) => s.synchronized || !!(input.automation || input.director) && s.levels.automation > 0;
 export const fatigueRate = (s: Campaign, enemy: boolean) => attributes(s, enemy).heatPerPixel;
 export function upgradeEffect(s: Campaign, k: Stat) {
-    const before = attributes(s, false);
+    const partner = stats[k].track === 'partner', before = attributes(s, partner);
     const next = { ...s, levels: { ...s.levels, [k]: s.levels[k] + 1 } };
-    const after = attributes(next, false);
+    const after = attributes(next, partner);
+    if (k === 'mateDrive')
+        return `${Math.round(before.speed)} → ${Math.round(after.speed)} px / second`;
+    if (k === 'mateReach')
+        return `${before.height} → ${after.height} px of coverage`;
+    if (k === 'mateCooling')
+        return `${before.cooling.toFixed(1)} → ${after.cooling.toFixed(1)} heat lost / second · ${before.capacity} → ${after.capacity} before shutdown`;
+    if (k === 'mateSight')
+        return `Misjudges by up to ±${partnerError(s)} → ±${partnerError(next)} px`;
+    if (k === 'orbSpeed')
+        return `${Math.round(serveSpeed(s))} → ${Math.round(serveSpeed(next))} px / second at serve`;
     if (k === 'recovery')
         return `${before.cooling.toFixed(1)} → ${after.cooling.toFixed(1)} heat lost / second at rest`;
     if (k === 'endurance')
@@ -242,7 +263,7 @@ export function useFocus(s: Campaign) {
     return true;
 }
 function makeBall(s: Campaign, direction: number): Ball {
-    const speed=s.synchronized?330:180+Math.min(150,s.sharedReturns*.6);
+    const speed=serveSpeed(s);
     const y=110+random(s)*350;
     const recipient=direction<0?s.player:s.enemy;
     const landing=Math.max(60,Math.min(510,recipient.y+(random(s)-.5)*36));
@@ -252,32 +273,23 @@ export function startRound(s: Campaign) { if (!s.intro.completed) {
     beginIntro(s);
     return;
 } s.round++; s.phase = 'rally'; s.returns = 0; s.roundTime = 0; s.roundIncome = 0; s.focus = 0; s.player = { ...paddle(), trips: s.player.trips }; s.enemy = { ...paddle(), trips: s.enemy.trips }; s.ball = makeBall(s, s.round % 2 ? -1 : 1); s.echoes = s.synchronized ? [makeBall(s, 1), makeBall(s, -1)] : []; s.strategyCounts[s.enemyStyle]++; }
-export function enemyInvest(s: Campaign) {
-    const candidates: Stat[] = s.enemy.heat > 60 ? ['endurance', 'capacity', 'recovery'] : ['analysis', 'drive', 'recovery'];
-    const key = candidates[Math.floor(random(s) * candidates.length)];
-    const price = 60 * 1.5 ** s.enemyLevels[key];
-    if (s.enemyBudget >= price && s.enemyLevels[key] < 6 + Math.floor(s.rival * .6)) {
-        s.enemyBudget -= price;
-        s.enemySpent += price;
-        s.enemyLevels[key]++;
-        s.enemyBuys++;
-        addEvent(s, 'enemy', `Your partner grew: ${stats[key].name.toLowerCase()}.`);
-    }
+/** Every few rallies the partner settles into a different rhythm. */
+export function partnerRhythm(s: Campaign) {
     if (s.round % 5 === 0) {
         s.enemyStyle = (['press', 'wall', 'trickster', 'marathon'] as Style[])[Math.floor(random(s) * 4)];
     }
 }
-export function finishRound(s: Campaign, won: boolean) {
+export function finishRound(s: Campaign, won: boolean, paid = 0) {
     s.phase = 'break';
     s.breakTime = 3;
     s.longestRound = Math.max(s.longestRound, s.roundTime);
     s.bestRally = Math.max(s.bestRally, s.returns);
-    if (won) s.wins++;
-    else s.losses++;
-    s.lastResult = { won, returns: s.returns, seconds: s.roundTime, paid: 0, reason: won ? 'The light slipped past your partner. It will return.' : s.player.locked ? 'Rest while the warmth settles. Your partner will wait.' : 'A missed touch. Everything you gathered stays with you.' };
+    if (won) { s.wins++; s.playerScore++; }
+    else { s.losses++; s.enemyScore++; }
+    s.lastResult = { won, returns: s.returns, seconds: s.roundTime, paid, reason: won ? 'It slipped past your partner, and its light is yours.' : s.player.locked ? 'Rest while the warmth settles. Your partner will wait.' : 'A missed touch. Everything you gathered stays with you.' };
     s.winWindow.push(won ? 1 : 0);
     if (s.winWindow.length > 12) s.winWindow.shift();
-    enemyInvest(s);
+    partnerRhythm(s);
     progressStory(s);
     addEvent(s, 'rest', `The rhythm rests · ${s.returns} shared returns`);
 }
@@ -345,21 +357,23 @@ export interface Input {
     target?: number;
     automation?: boolean;
 }
-function movePaddle(s: Campaign, enemy: boolean, dt: number, input: Input) {
-    const p = enemy ? s.enemy : s.player, lv = enemy && !s.synchronized ? s.enemyLevels : s.levels, a = attributes(s, enemy);
+function movePaddle(s: Campaign, enemy: boolean, dt: number, input: Input, shared: boolean) {
+    const p = enemy ? s.enemy : s.player, lv = s.levels, partner = enemy && !s.synchronized, a = attributes(s, enemy);
     let target = p.y;
     const automated = enemy || input.director || input.automation && lv.automation > 0 || s.synchronized;
     const direction = enemy ? 1 : -1;
     const incoming = [s.ball, ...s.echoes].filter(b => Math.sign(b.vx) === direction).sort((a, b) => enemy ? (950 - a.x) / a.vx - (950 - b.x) / b.vx : (a.x - 50) / -a.vx - (b.x - 50) / -b.vx)[0];
-    const controller = input.director && !enemy ? 5 : enemy && !s.synchronized ? 1 : lv.automation;
+    const controller = input.director && !enemy ? 5 : partner ? 1 : lv.automation;
     if (automated && incoming) {
         const horizon = enemy || input.director || s.synchronized ? 99 : lv.bank2 ? 2 : lv.bank1 ? 1 : 0;
         target = forecast(incoming, enemy, horizon).landing ?? incoming.y;
         if ((enemy || !input.director) && !s.synchronized) {
-            const sensing = 5 + lv.analysis;
-            const uncertainty = enemy ? Math.max(0, 80 - sensing * 12) + s.levels.attack * 12 / (1 + sensing * .1) : guideWidth(lv.analysis);
+            const uncertainty = enemy ? partnerError(s) + lv.attack * 12 / (1 + (5 + lv.mateSight) * .1) : guideWidth(lv.analysis);
             target += incoming.noise * uncertainty * .8;
         }
+        // By hand the partner plays to score, angling its returns toward the far half of the court.
+        if (partner && !shared)
+            target -= (target < 285 ? 1 : -1) * a.height * .2;
         if (controller >= 2) {
             const margin = controller >= 4 ? 8 : 18;
             const coverage = Math.max(0, a.height / 2 - margin);
@@ -381,35 +395,45 @@ function movePaddle(s: Campaign, enemy: boolean, dt: number, input: Input) {
         target = 285;
     moveHeatedPaddle(p,target,a.speed*(!enemy?introDriveFactor(s):1),dt,a,a.height,s.focus>0&&!enemy?1.1:1);
 }
-function returnBall(s: Campaign, b: Ball, enemy: boolean) {
-    const lv = enemy && !s.synchronized ? s.enemyLevels : s.levels;
-    const other = enemy ? s.player : s.enemy;
+function returnBall(s: Campaign, b: Ball, enemy: boolean, shared: boolean) {
+    const attack = enemy && !s.synchronized ? 0 : s.levels.attack;
     s.returns++;
-    const arrival=s.intro.hits>=INTRO_RETURNS?s.intro.handoff:1;
-    const otherStats=attributes(s,!enemy);
-    const warmth=other.heat/otherStats.capacity;
-    const reach=other.locked?0:(warmth>.7?.35:1)*(60+Math.min(100,s.sharedReturns*.2));
-    const direction=other.y>410?-1:other.y<160?1:random(s)<.5?-1:1;
-    const target=Math.max(70,Math.min(500,other.y+direction*reach*(.7+random(s)*.3)*(.4+.6*arrival)));
-    if(enemy)s.lastEnemyLanding=target;else s.lastPlayerLanding=target;
-    let virtualTarget = target;
-    const bankChance = enemy ? (s.enemyStyle === 'trickster' ? .55 : .18) : Math.min(.4, lv.attack * .035);
-    if (!s.synchronized && random(s) < bankChance*arrival)
-        virtualTarget = random(s) < .5 ? 40 - target : 1100 - target;
-    const slope = Math.max(-1.35, Math.min(1.35, (virtualTarget - b.y) / 900));
+    let slope: number;
+    if (shared) {
+        // Shared play: each paddle places the orb within the other's reach.
+        const other = enemy ? s.player : s.enemy;
+        const arrival=s.intro.hits>=INTRO_RETURNS?s.intro.handoff:1;
+        const otherStats=attributes(s,!enemy);
+        const warmth=other.heat/otherStats.capacity;
+        const reach=other.locked?0:(warmth>.7?.35:1)*(60+Math.min(100,s.sharedReturns*.2));
+        const direction=other.y>410?-1:other.y<160?1:random(s)<.5?-1:1;
+        const target=Math.max(70,Math.min(500,other.y+direction*reach*(.7+random(s)*.3)*(.4+.6*arrival)));
+        if(enemy)s.lastEnemyLanding=target;else s.lastPlayerLanding=target;
+        let virtualTarget = target;
+        const bankChance = enemy ? (s.enemyStyle === 'trickster' ? .55 : .18) : Math.min(.4, attack * .035);
+        if (!s.synchronized && random(s) < bankChance*arrival)
+            virtualTarget = random(s) < .5 ? 40 - target : 1100 - target;
+        slope = Math.max(-1.35, Math.min(1.35, (virtualTarget - b.y) / 900));
+    }
+    else {
+        // Pong: where the orb meets the paddle sets its angle.
+        const p = enemy ? s.enemy : s.player;
+        slope = Math.max(-1, Math.min(1, (b.y - p.y) / (attributes(s, enemy).height / 2))) * 1.1;
+    }
     const max = s.synchronized ? 2300 : 2600;
-    const speed = Math.min(max, Math.hypot(b.vx, b.vy) * (1.025 + lv.attack * .001));
+    const speed = Math.min(max, Math.hypot(b.vx, b.vy) * (1.025 + attack * .001));
     b.vx = (enemy ? -1 : 1) * speed / Math.sqrt(1 + slope * slope);
     b.vy = Math.abs(b.vx) * slope;
-    b.spin = (random(s) - .5) * 2 * lv.attack * 22;
+    b.spin = (random(s) - .5) * 2 * attack * 22;
     b.noise = (random(s) - .5) * 2;
     s.sharedReturns++;
     s.intro.flash=enemy?.25:.6;
-    s.enemyBudget+=2;
-    const amount=pay(s,(2+Math.pow(Math.min(80,s.returns),.9)*.55)*(1+lv.attack*.08));
+    // Shared play pays every touch, more as the volley lengthens. By hand only your own touches pay, a little.
+    const energy=shared?(2+Math.pow(Math.min(80,s.returns),.9)*.55)*(1+attack*.08):enemy?0:1+attack*.08;
+    const amount=energy?pay(s,energy):0;
     s.control=Math.min(controlTarget(s),s.control+(s.synchronized?.03:.1));
     if(s.synchronized)s.syncEnergy+=amount;
-    if(s.sharedReturns%12===0)enemyInvest(s);
+    if(s.sharedReturns%12===0)partnerRhythm(s);
     progressStory(s);
 
 }
@@ -418,7 +442,7 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
         return;
     advanceIntroPresentation(s,dt);
     if (!s.intro.completed) {
-        tickIntro(s, dt, input, n => pay(s, n),attributes(s,false));
+        tickIntro(s, dt, input, attributes(s,false));
         return;
     }
     if (s.storySeen < s.story) {
@@ -437,8 +461,9 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
         return;
     }
     s.roundTime += dt;
-    movePaddle(s, false, dt, input);
-    movePaddle(s, true, dt, input);
+    const shared = cooperative(s, input);
+    movePaddle(s, false, dt, input, shared);
+    movePaddle(s, true, dt, input, shared);
     for (const b of [s.ball, ...s.echoes]) {
         const boundary = b.vx > 0 ? 950 : 50;
         const flight = Math.min(dt, Math.max(0, (boundary - b.x) / b.vx));
@@ -450,7 +475,7 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
         const a = attributes(s, enemy);
         if (Math.abs(b.y - p.y) <= a.height / 2 + 5) {
             b.x = boundary;
-            returnBall(s, b, enemy);
+            returnBall(s, b, enemy, shared);
             const remainder = dt - flight;
             if (remainder > 0)
                 advanceBall(b, remainder);
@@ -459,7 +484,8 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
             Object.assign(b, makeBall(s, enemy ? -1 : 1));
         }
         else {
-            finishRound(s, enemy);
+            // By hand, getting the orb past your partner pays most, more after a long volley.
+            finishRound(s, enemy, enemy && !shared ? pay(s, (5 + s.returns * 1.5) * (1 + s.levels.attack * .08)) : 0);
             return;
         }
     }
@@ -470,14 +496,13 @@ export function parseCampaign(raw: string | null): Campaign {
         if (!v || ![3, 4].includes(v.version))
             return createCampaign();
         const n = createCampaign();
-        for (const key of ['time', 'capital', 'earned', 'spent', 'rival', 'control', 'wins', 'losses', 'bestRally', 'longestRound', 'round', 'purchases', 'takeovers', 'enemyBuys', 'enemySpent', 'enemyBudget', 'playerScore', 'enemyScore', 'pointsThisRival', 'focusCooldown', 'focusCount', 'syncEnergy', 'sharedReturns'] as const)
+        for (const key of ['time', 'capital', 'earned', 'spent', 'rival', 'control', 'wins', 'losses', 'bestRally', 'longestRound', 'round', 'purchases', 'takeovers', 'playerScore', 'enemyScore', 'pointsThisRival', 'focusCooldown', 'focusCount', 'syncEnergy', 'sharedReturns'] as const)
             if (Number.isFinite(v[key]))
                 n[key] = Math.max(0, v[key]);
         n.rival = Math.min(100, Math.floor(n.rival));
         n.takeovers = Math.min(100, Math.floor(n.takeovers));
         for (const k of Object.keys(stats) as Stat[]) {
             n.levels[k] = Math.min(k === 'analysis' ? 6 : 216, Math.max(0, Math.floor(Number(v.levels?.[k]) || 0)));
-            n.enemyLevels[k] = Math.min(112, Math.max(0, Math.floor(Number(v.enemyLevels?.[k]) || 0)));
         }
         if (Object.keys(styles).includes(v.enemyStyle))
             n.enemyStyle = v.enemyStyle;

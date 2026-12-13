@@ -55,7 +55,7 @@ export function advanceIntroPresentation(s:Campaign,dt:number){
 }
 export function beginIntro(s:Campaign){s.phase='rally';s.round=0;s.returns=0;s.echoes=[];s.intro.wait=s.intro.elapsed<APPROACH_AT?APPROACH_AT-s.intro.elapsed:2;s.ball={x:850,y:s.intro.landing,vx:0,vy:0,spin:0,noise:0};}
 const ballSpeed=(hits:number)=>90+hits*9;
-export function tickIntro(s:Campaign,dt:number,input:Input,credit:(n:number)=>void,thermal:ThermalStats){
+export function tickIntro(s:Campaign,dt:number,input:Input,thermal:ThermalStats){
  const t=s.intro;t.elapsed+=dt;s.time+=dt;s.roundTime+=dt;
  if(t.hits===0&&t.elapsed>=APPROACH_AT&&t.narration===FIRST_LIGHT_LINE)speak(s,APPROACH_LINE);
  const target=input.director?t.landing:input.target??s.player.y;
@@ -79,7 +79,7 @@ export function tickIntro(s:Campaign,dt:number,input:Input,credit:(n:number)=>vo
    const offsets=[0,48,-52,58,-64,72,-80,90,-100,112,-126,142];
    t.landing=Math.max(85,Math.min(485,t.landing+offsets[t.hits]));
    b.vx=-ballSpeed(t.hits);b.vy=(t.landing-b.y)/900*Math.abs(b.vx);
-   s.sharedReturns++;credit(1);
+   s.sharedReturns++;
   }
   return;
  }
@@ -87,7 +87,6 @@ export function tickIntro(s:Campaign,dt:number,input:Input,credit:(n:number)=>vo
  // A resting or overheated paddle still reflects a ball that reaches it.
  if(Math.abs(b.y-s.player.y)<=43){
   b.x=50;t.hits++;s.sharedReturns++;s.returns=t.hits;t.flash=1;
-  credit(1);
   const recovered=t.misses>t.missesAtHit;
   const line=(recovered?'You found it again. ':'')+hitLines[Math.min(INTRO_RETURNS-1,t.hits-1)];
   t.missesAtHit=t.misses;

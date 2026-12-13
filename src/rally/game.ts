@@ -1,5 +1,5 @@
 import './game.css';
-import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, attributes, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, type Campaign, type Stat, type Style, type Policy } from './model.ts';
+import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, attributes, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS,WARMTH_HIT } from './intro.ts';
@@ -20,10 +20,16 @@ const icon: Record<Stat | 'menu' | 'pause' | 'heat', string> = {
     income: 'M13 2L4 14h7l-1 8 9-12h-7z',
     automation: 'M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 4v4M9.5 13v1.5M14.5 13v1.5',
     sync: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
+    mateDrive: 'M5 6l6 6-6 6M13 6l6 6-6 6',
+    mateReach: 'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+    mateCooling: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
+    mateSight: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
+    orbSpeed: 'M13 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 9h7M5 15h5',
     menu: 'M4 7h16M4 12h16M4 17h16',
     pause: 'M8 5v14M16 5v14',
     heat: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 0-3 0-5 0-8z'
 };
+const trackName: Record<Track, string> = { you: 'You', partner: 'Your partner', orb: 'The orb' };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function replay(el: HTMLElement, className: string) { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); }
 const markup = new Map<string, string>();
@@ -56,11 +62,11 @@ let live = load(), state = live, sandbox = false, director = false, paused = fal
     x: number;
     y: number;
 }[] = [], seenReturns = 0;
-let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownReturns = 0, earnings: { t: number; e: number }[] = [], rate = 0;
+let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
 const tipsShown = new Set<string>();
-$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><div id="heat-gauge" class="heat-gauge" hidden><span class="flame">${svg(icon.heat)}</span><span class="meter"><i id="heat-fill"></i></span></div></div><div class="hud-center"><div class="score" aria-label="Shared rally returns"><b id="player-score">0</b><span>returns</span></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
-<section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Serve</button></div></section>
-<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Serve</button></div><p id="workshop-note" class="sheet-note"></p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
+$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><div id="heat-gauge" class="heat-gauge" hidden><span class="flame">${svg(icon.heat)}</span><span class="meter"><i id="heat-fill"></i></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
+<section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Birth a new orb</button></div></section>
+<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Birth a new orb</button></div><p id="workshop-note" class="sheet-note"></p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
 <section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
@@ -82,7 +88,8 @@ function rebaseRound() { observedRound = state.round; paddleInput.rebase(state.p
 /** By hand, upgrades wait for a rest. Once the paddle plays itself, they stay open beside the court. */
 const playsItself = () => !director && (state.synchronized || operator && state.levels.automation > 0);
 const affordable = (s: Campaign, k: Stat) => unlocked(s, k) && s.levels[k] < cap(s, k) && s.capital >= cost(s, k);
-function restStop() { if (state.phase === 'break' && state.storySeen === state.story && !playsItself() && !director && (Object.keys(stats) as Stat[]).some(k => affordable(state, k))) setScreen('upgrades'); }
+/** By hand, every point ends at the upgrades; a new orb is born when the player is ready. */
+function restStop() { if (state.phase === 'break' && state.story > 0 && state.storySeen === state.story && !playsItself() && !director) setScreen('upgrades'); }
 function serve() { startRound(state); rebaseRound(); render(); canvas.focus(); }
 const money = (n: number) => Intl.NumberFormat('en', { notation: n >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: 0 }).format(n);
 let sound = false, audio: AudioContext | undefined, lastSound = 0;
@@ -130,13 +137,13 @@ function render() {
     $('#workshop-close').hidden = shop !== 'rest';
     if (shop) {
         const r = s.lastResult, rest = shop === 'rest';
-        $('#workshop-signal').textContent = rest ? (r ? `${r.returns} returns · ${money(s.roundIncome)} e gathered` : '') : 'The paddle plays itself';
-        $('#workshop-title').textContent = rest ? 'The rhythm rests.' : 'Tune the rhythm.';
+        $('#workshop-signal').textContent = rest ? `You ${s.playerScore} · ${s.enemyScore} Partner · ${money(s.roundIncome)} e this volley` : 'The paddle plays itself';
+        $('#workshop-title').textContent = !rest ? 'Tune the rhythm.' : r?.won ? 'Point to you.' : 'The orb slipped past.';
         $('#workshop-note').textContent = rest ? r?.reason ?? '' : '';
     }
     $('#game-screen').classList.toggle('learning', !s.intro.completed);
     const light=introLight(s);
-    const presence=s.intro.completed&&s.intro.hits<INTRO_RETURNS?1:s.intro.handoff;
+    const presence=!s.intro.completed?0:s.intro.hits<INTRO_RETURNS?1:s.intro.handoff;
     document.documentElement.style.setProperty('--intro-light',String(light));
     document.documentElement.style.setProperty('--game-presence',String(presence));
     $('.score').style.visibility=presence===0?'hidden':'visible';
@@ -155,15 +162,20 @@ function render() {
     $('#sandbox-banner').hidden = !sandbox;
     $('#sandbox-label').textContent = director ? 'DIRECTOR SANDBOX' : 'STORY PREVIEW · career untouched';
     $('#speed-control').hidden = !director;
-    $('#player-score').textContent = String(s.returns);
-    if (s.returns > shownReturns) replay($('#player-score'), 'pop');
-    shownReturns = s.returns;
+    // By hand the score is Pong's; once the paddle plays itself, the volley is what counts.
+    const shared = cooperative(s, { automation: operator, director });
+    const score = shared ? String(s.returns) : `${s.playerScore}:${s.enemyScore}`;
+    $('#player-score').textContent = shared ? String(s.returns) : String(s.playerScore);
+    $('#enemy-score').textContent = shared ? '' : String(s.enemyScore);
+    $('#score-label').textContent = shared ? 'returns' : 'you · partner';
+    if (score !== shownScore && (shared ? s.returns > 0 : s.playerScore + s.enemyScore > 0)) replay($('.score'), 'pop');
+    shownScore = score;
     $('#capital').innerHTML = `${money(s.capital)}<small>e</small>`;
     $('#shop-capital').textContent = money(s.capital);
-    // The energy readout appears with the first touch of light.
-    $('#progress-bar').hidden = !s.intro.hits && !s.intro.completed || pending;
+    // The opening is story alone: energy and score arrive with the first real rally.
+    $('#progress-bar').hidden = !s.intro.completed || pending;
     $('#story-overlay').hidden = !pending;
-    $('#result-overlay').hidden = s.phase !== 'break' || pending;
+    $('#result-overlay').hidden = s.phase !== 'break' || pending || screen === 'upgrades';
     if (pending) {
         const beat = storyBeats[s.storySeen];
         $('#story-title').textContent = beat.title;
@@ -172,7 +184,7 @@ function render() {
     }
     if (s.phase === 'break') {
         const r = s.lastResult;
-        $('#result-title').textContent = r ? 'The rhythm rests.' : 'Ready.';
+        $('#result-title').textContent = !r ? 'Ready.' : r.won ? 'Point to you.' : 'The orb slipped past.';
         $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
     }
     $('#court-status').textContent = paused ? 'PAUSED' : sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
@@ -192,7 +204,7 @@ function render() {
     $('#generator-label').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
     $('#generator').classList.toggle('active', s.synchronized);
     const available = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k));
-    html('#training', available.map((k,i) => `<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span class="stat-icon">${svg(icon[k])}</span><span class="stat-body"><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p>${upgradeEffect(s, k) === stats[k].description ? '' : `<em>${upgradeEffect(s, k)}</em>`}</span><strong class="price">${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong><span class="fill"></span></button>`).join(''));
+    html('#training', available.map((k,i) => `${i === 0 || stats[available[i - 1]].track !== stats[k].track ? `<h3 class="track">${trackName[stats[k].track]}</h3>` : ''}<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span class="stat-icon">${svg(icon[k])}</span><span class="stat-body"><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p>${upgradeEffect(s, k) === stats[k].description ? '' : `<em>${upgradeEffect(s, k)}</em>`}</span><strong class="price">${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong><span class="fill"></span></button>`).join(''));
     for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', affordable(s, k)); b.classList.toggle('maxed', s.levels[k] >= cap(s, k)); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
     $('#ownership').hidden = s.story < 6;
     $('#acquire-open').textContent = 'Link another court';
