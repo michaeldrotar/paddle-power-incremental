@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCampaign as createFreshCampaign,startRound,tick,attributes,buy,cost,unlocked,finishRound,acknowledgeStory,updateHeat,forecast,advanceBall,guide,guideWidth,controlTarget,takeoverCost,takeover,parseCampaign,progressStory} from '../src/rally/model.ts';
+import {createCampaign as createFreshCampaign,startRound,tick,attributes,buy,cost,unlocked,finishRound,acknowledgeStory,updateHeat,forecast,advanceBall,guide,guideWidth,controlTarget,takeoverCost,takeover,parseCampaign,progressStory,storyBeats} from '../src/rally/model.ts';
 import {runSimulation,simStep,STEP} from '../src/rally/simulation.ts';
 const createCampaign=(seed)=>{const s=createFreshCampaign(seed);s.intro.completed=true;return s;};
 const acknowledge=s=>{while(s.storySeen<s.story)acknowledgeStory(s);};
@@ -44,7 +44,7 @@ test('early guide bands contain the truth without giving away the exact center',
 test('assistant training reduces unnecessary travel and adds thermal coasting',()=>{const a=createCampaign(),b=createCampaign();for(const s of[a,b]){s.story=6;s.storySeen=6;s.levels.analysis=6;s.levels.bank2=1;startRound(s);s.ball={x:500,y:300,vx:-400,vy:0,spin:0,noise:0};}a.levels.automation=1;b.levels.automation=2;tick(a,STEP,{automation:true});tick(b,STEP,{automation:true});assert.ok(a.player.heat>b.player.heat);const c=structuredClone(a),d=structuredClone(a);for(const s of[c,d]){s.player.y=100;s.player.heat=90;s.ball={x:500,y:300,vx:-400,vy:0,spin:0,noise:0};}c.levels.automation=4;d.levels.automation=5;tick(c,STEP,{automation:true});tick(d,STEP,{automation:true});assert.ok(d.player.heat<c.player.heat);});
 
 test('a new light arrives within reach, and serve speed grows with shared experience up to the fastest an orb flies',()=>{
- for(const sharedReturns of[0,300]){const s=createCampaign(19);s.sharedReturns=sharedReturns;startRound(s);assert.ok(Math.abs(forecast(s.ball).landing-s.player.y)<20);assert.equal(Math.abs(s.ball.vx),sharedReturns===0?180:330);}
+ for(const sharedReturns of[0,300]){const s=createCampaign(19);s.sharedReturns=sharedReturns;startRound(s);assert.ok(Math.abs(forecast(s.ball).landing-s.player.y)<20);assert.equal(Math.abs(s.ball.vx),sharedReturns===0?240:330);}
  const fast=createCampaign(19);fast.levels.orbSpeed=80;startRound(fast);assert.equal(Math.abs(fast.ball.vx),2600);
 });
 
@@ -71,4 +71,9 @@ test('assistant’s aim sends a shared return through a light that still lands w
  const s=createCampaign();s.levels.automation=1;s.levels.aimAssist=4;s.levels.glimmer=1;startRound(s);s.player.y=285;s.enemy.y=300;
  s.targets=[{kind:'glimmer',x:500,y:300,wait:0,hit:-99}];s.ball={x:51,y:285,vx:-300,vy:0,spin:0,noise:0};
  tick(s,STEP,{automation:true});assert.ok(Math.abs(s.ball.vy/s.ball.vx-15/450)<1e-9);assert.equal(s.ball.spin,0);
+});
+test('only a new phase of play tells a story; progress between phases unlocks silently',()=>{
+ const s=createCampaign();finishRound(s,false);assert.equal(s.storySeen,0);acknowledgeStory(s);
+ for(let i=0;i<8;i++)finishRound(s,i%2===0);assert.ok(s.story>=3);assert.equal(s.storySeen,s.story);
+ s.levels.analysis=2;s.purchases=12;s.levels.automation=1;progressStory(s);assert.equal(s.storySeen,s.story-1);assert.equal(storyBeats[s.storySeen].title,'Let the rhythm carry you.');
 });

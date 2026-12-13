@@ -1,5 +1,5 @@
 import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
-import { attributes, guide, forecast, returnAim, storyBeats, clock, LIGHT_RADIUS, type Bonus, type Campaign } from './model.ts';
+import { attributes, guide, forecast, fold, returnAim, storyBeats, clock, LIGHT_RADIUS, type Bonus, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
 const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
 /** k: CSS px per court unit. ox/oy: court offset in CSS px. rot: the court stands upright with your paddle at the bottom. */
@@ -16,6 +16,8 @@ export const lights: Record<Bonus, { color: string; glyph: string; label: string
     prism: { color: '#ff8fd0', glyph: 'M3 12h8M11 12l9-7M11 12l9 7', label: 'SPLIT' }
 };
 const glyphs = new Map<Bonus, Path2D>();
+/** Seconds a missed orb keeps flying past the paddle, fading, before the point settles. */
+export const SLIP = .8;
 let view: View = { rot: false, k: 1, ox: 0, oy: 0, dpr: 1 };
 /** Size the bitmap to its box and fit the court between the top and bottom insets without distortion, upright when that makes it meaningfully larger. */
 export function fitCourt(canvas: HTMLCanvasElement, w: number, h: number, top = 0, bottom = 0) {
@@ -196,6 +198,15 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
             ctx.shadowBlur = 0;
         }
     }
+    // A point: the orb slips past the paddle and fades out.
+    const slipped = 3 - s.breakTime;
+    if (s.phase === 'break' && s.lastResult && slipped < SLIP && (s.ball.x <= 50 || s.ball.x >= 950)) {
+        ctx.globalAlpha = 1 - slipped / SLIP;
+        ctx.fillStyle = '#f0f8e9';
+        ctx.beginPath();
+        ctx.arc(s.ball.x + s.ball.vx * slipped, fold(s.ball.y + s.ball.vy * slipped), radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
     ctx.globalAlpha=1;
     // Text is drawn in screen space so it stays upright and legible at any scale.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -225,4 +236,4 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
     }
     ctx.globalAlpha = 1;
 }
-export function journal(s: Campaign) { return storyBeats.slice(0, s.storySeen).map((b, i) => `<article><small>0${i + 1}</small><h3>${b.title}</h3><p>${b.text.replaceAll('\n', '<br>')}</p></article>`).join('') || '<p>The court has not spoken yet.</p>'; }
+export function journal(s: Campaign) { return storyBeats.slice(0, s.storySeen).filter(b => b !== null).map((b, i) => `<article><small>0${i + 1}</small><h3>${b.title}</h3><p>${b.text.replaceAll('\n', '<br>')}</p></article>`).join('') || '<p>The court has not spoken yet.</p>'; }

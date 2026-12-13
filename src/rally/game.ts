@@ -3,7 +3,7 @@ import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlock
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
-import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, type Float } from './view.ts';
+import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, SLIP, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
@@ -177,12 +177,12 @@ function render() {
     // The opening is story alone: energy and score arrive with the first real rally.
     $('#progress-bar').hidden = !s.intro.completed || pending;
     $('#story-overlay').hidden = !pending;
-    $('#result-overlay').hidden = s.phase !== 'break' || pending || screen === 'upgrades';
+    $('#result-overlay').hidden = s.phase !== 'break' || pending || screen === 'upgrades' || 3 - s.breakTime < SLIP;
     if (pending) {
-        const beat = storyBeats[s.storySeen];
+        const beat = storyBeats[s.storySeen]!;
         $('#story-title').textContent = beat.title;
         $('#story-text').textContent = beat.text;
-        html('#chapters', storyBeats.map((_, i) => `<i class="${i < s.storySeen ? 'seen' : i === s.storySeen ? 'now' : ''}"></i>`).join(''));
+        html('#chapters', storyBeats.flatMap((b, i) => b ? [`<i class="${i < s.storySeen ? 'seen' : i === s.storySeen ? 'now' : ''}"></i>`] : []).join(''));
     }
     if (s.phase === 'break') {
         const r = s.lastResult;
@@ -427,7 +427,6 @@ function frame(now: number) {
     const elapsed = Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000 || 0);
     previous = now;
     const dt = Math.min(.1, elapsed), capital = state.capital;
-    let rested = false;
     if (screen === 'playing') {
         tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
@@ -437,9 +436,7 @@ function frame(now: number) {
             else {
                 if (observedRound !== state.round)
                     rebaseRound();
-                const before = state.phase;
                 tick(state, STEP, { target: paddleInput.target(state.player.y, STEP), automation: operator });
-                rested ||= before === 'rally' && state.phase === 'break';
                 if (observedRound !== state.round)
                     rebaseRound();
                 if (state.storySeen < state.story) {
@@ -449,7 +446,8 @@ function frame(now: number) {
             }
             accumulator -= STEP;
         }
-        if (rested) restStop();
+        // Let the orb slip past before the point settles into the upgrades.
+        if (state.phase === 'break' && 3 - state.breakTime >= SLIP) restStop();
         // Energy per minute over the last half minute of play, for judging upgrades once the paddle plays itself.
         const mark = earnings.at(-1);
         if (!mark || state.time < mark.t) { earnings = [{ t: state.time, e: state.earned }]; rate = 0; }

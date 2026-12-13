@@ -156,13 +156,14 @@ export const contracts: Record<Contract, {
     unlock: number;
     description: string;
 }> = { standard: { name: 'Open court', unlock: 0, description: 'Standard court.' }, longform: { name: 'Long rallies', unlock: 3, description: 'Long rallies.' }, momentum: { name: 'Fast serve', unlock: 6, description: 'Faster serves.' }, ricochet: { name: 'Bank shots', unlock: 12, description: 'Accelerating walls.' } };
-export const storyBeats = [
+/** Progress stages in order. Only the ones that open a new phase of play tell a story; the rest unlock upgrades silently. */
+export const storyBeats: ({ title: string; text: string } | null)[] = [
     { title: 'The light went dark.', text: 'The orb slipped past and its light went out. Another can be born whenever you are ready.\nSend the next one past the other side and its light becomes yours. Grow first: cooling fins steady you, a quicker orb is harder for both of you to reach.' },
-    { title: 'The warmth is yours.', text: 'Moving turns your charge into heat. A little warmth carries you faster; too much asks you to rest.\nMove in small bursts. Settle between them. Better bearings will help you keep your rhythm.\nLights are gathering between you. Where the orb meets your paddle decides where it flies; send it through them.' },
-    { title: 'Learn the way home.', text: 'You can feel the light approaching. Now learn where it will arrive.\nA broad landing band at first. Sharpen it as your awareness grows. Give yourself time to be there.' },
-    { title: 'There is more than one way back.', text: 'The walls can carry the light too. Follow a rebound, then another.\nResonant returns gather more energy. Let your foresight grow with the paths you are making together.' },
-    { title: 'Let the rhythm carry you.', text: 'What once took all your attention is becoming familiar. An assistant can learn your movements and your sense of the light.\nLet it hold the rhythm. Points stop mattering then; long, quick volleys carry more. Help the one across from you keep up.' },
-    { title: 'Make room for more light.', text: 'Every return has helped you find each other. Now your connection can reach farther.\nLink another court. With steady cooling, close the circuit and let several lights travel together.' },
+    null,
+    null,
+    null,
+    null,
+    { title: 'Let the rhythm carry you.', text: 'An assistant has learned your movements and your sense of the light. Let it hold the rhythm.\nPoints stop mattering now; long, quick volleys carry more. Help the one across from you keep up, and when your connection is strong enough, link another court.' },
     { title: 'The room is waking.', text: 'Two presences, moving in unison. What began as a flicker can sustain itself.\nKeep the warmth in balance. There is room for more of you.' }
 ];
 export const blankLevels = (): Record<Stat, number> => ({ drive: 0, reach: 0, endurance: 0, recovery: 0, capacity: 0, attack: 0, analysis: 0, bank1: 0, bank2: 0, income: 0, automation: 0, sync: 0, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0, orbSpeed: 0, aim: 0, aimAssist: 0, glimmer: 0, frost: 0, gust: 0, drift: 0, eddy: 0, mirror: 0, prism: 0 });
@@ -178,11 +179,15 @@ export function progressStory(s: Campaign) {
     const points = s.wins + s.losses;
     const conditions = [points >= 1, s.sharedReturns >= 48 || points >= 3, s.sharedReturns >= 64 || points >= 5, s.purchases >= 5 && (s.sharedReturns >= 80 || points >= 8), s.levels.analysis >= 2 && s.purchases >= 12, s.levels.automation > 0, s.levels.sync > 0];
     while (s.story < conditions.length && conditions[s.story]) {
-        addEvent(s, 'story', storyBeats[s.story].title);
+        const beat = storyBeats[s.story];
+        if (beat) addEvent(s, 'story', beat.title);
         s.story++;
     }
+    skipSilentStages(s);
 }
-export function acknowledgeStory(s: Campaign) { s.storySeen = Math.min(s.story, s.storySeen + 1); }
+/** Silent stages need no acknowledgement; only a beat that tells a story waits for the player. */
+function skipSilentStages(s: Campaign) { while (s.storySeen < s.story && !storyBeats[s.storySeen]) s.storySeen++; }
+export function acknowledgeStory(s: Campaign) { s.storySeen = Math.min(s.story, s.storySeen + 1); skipSilentStages(s); }
 /** The story beat at which each light, and the sight to aim at them, is offered. */
 const courtUnlock: Partial<Record<Stat, number>> = { glimmer: 2, aim: 2, frost: 3, gust: 3, drift: 3, eddy: 4, mirror: 4, prism: 4 };
 export function unlocked(s: Campaign, k: Stat) {
@@ -240,28 +245,30 @@ export function takeover(s: Campaign, nextStyle: Style, charter: Rig = s.charter
 }
 export function wageScale(s: Campaign) { return 1.36 ** s.rival * (1 + .12 * s.levels.income); }
 export function pay(s: Campaign, n: number) { n = Math.round(n * wageScale(s)); s.capital += n; s.earned += n; s.roundIncome += n; return n; }
-export const returnGrowth = (s: Campaign) => 1 + .6 * (1 - Math.exp(-s.sharedReturns / 300));
+export const returnGrowth = (s: Campaign) => 1 + .5 * (1 - Math.exp(-s.sharedReturns / 3000));
 export function attributes(s: Campaign, enemy: boolean) {
     const lv = s.levels;
     // Your partner grows only through what you give it. On a closed circuit it shares your machinery.
-    if (enemy && !s.synchronized) return { speed: Math.min(2500, 150 * 1.08 ** lv.mateDrive), height: Math.min(210, 84 + lv.mateReach * 7), capacity: 100 + lv.mateCooling * 18, cooling: 18 + lv.mateCooling * 4.5, heatPerPixel: .14 / (1 + lv.mateCooling * .2) * .97 ** lv.mateDrive, authority: .45 };
-    return { speed: Math.min(2500, 150 * returnGrowth(s) * 1.08 ** lv.drive), height: Math.min(210, 76 + lv.reach * 7), capacity: 100 + lv.capacity * 18, cooling: 18 + lv.recovery * 4.5, heatPerPixel: .14 / (returnGrowth(s) * (1 + lv.endurance * .2)) * .97 ** lv.drive, authority: .45 + lv.attack * .04 };
+    if (enemy && !s.synchronized) return { speed: Math.min(2500, 110 * 1.08 ** lv.mateDrive), height: Math.min(210, 76 + lv.mateReach * 7), capacity: 100 + lv.mateCooling * 18, cooling: 18 + lv.mateCooling * 4.5, heatPerPixel: .18 / (1 + lv.mateCooling * .2) * .97 ** lv.mateDrive, authority: .45 };
+    return { speed: Math.min(2500, 150 * returnGrowth(s) * 1.08 ** lv.drive), height: Math.min(210, 76 + lv.reach * 7), capacity: 100 + lv.capacity * 18, cooling: 18 + lv.recovery * 4.5, heatPerPixel: .18 / (returnGrowth(s) * (1 + lv.endurance * .2)) * .97 ** lv.drive, authority: .45 + lv.attack * .04 };
 }
 /** How far the partner can misjudge a landing before foresight training. */
 export const partnerError = (s: Campaign) => Math.max(0, 24 - s.levels.mateSight * 4);
-export const serveSpeed = (s: Campaign) => Math.min(s.synchronized ? 2300 : 2600, (s.synchronized ? 330 : 180 + Math.min(150, s.sharedReturns * .6)) * 1.08 ** s.levels.orbSpeed);
+export const serveSpeed = (s: Campaign) => Math.min(s.synchronized ? 2300 : 2600, (s.synchronized ? 330 : 240 + Math.min(90, s.sharedReturns * .3)) * 1.08 ** s.levels.orbSpeed);
 /** By hand the rally is Pong: points pay. Once the paddle plays itself, the rally is shared: long, quick volleys pay. */
 export const cooperative = (s: Campaign, input: Input) => s.synchronized || !!(input.automation || input.director) && s.levels.automation > 0;
 export const fatigueRate = (s: Campaign, enemy: boolean) => attributes(s, enemy).heatPerPixel;
 /** By hand, getting the orb past your partner pays most, more after a long volley. */
 const pointPay = (s: Campaign) => (5 + s.returns * 1.5) * (1 + s.levels.attack * .08);
+/** By hand every return quickens the orb, so points stay short. */
+const RALLY_ACCELERATION = 1.06;
 /** How widely a return by hand can stray from its aim, in slope. Aim sight narrows it. */
 export const aimSpread = (level: number) => [.22, .17, .12, .08, .04, .015][Math.min(5, level)];
 /** By hand, where the orb meets the paddle sets its angle; the paddle's motion tilts it and curves it the same way. */
 export function returnAim(s: Campaign, b: Ball, enemy: boolean) {
     const p = enemy ? s.enemy : s.player, a = attributes(s, enemy), attack = enemy && !s.synchronized ? 0 : s.levels.attack;
     const motion = Math.max(-1, Math.min(1, p.vy / 500)), offset = Math.max(-1, Math.min(1, (b.y - p.y) / (a.height / 2)));
-    return { slope: offset * 1.1 + motion * .2, spread: aimSpread(enemy ? 0 : s.levels.aim), spin: motion * (70 + attack * 22), speed: Math.min(s.synchronized ? 2300 : 2600, Math.hypot(b.vx, b.vy) * (1.025 + attack * .001)) };
+    return { slope: offset * 1.1 + motion * .2, spread: aimSpread(enemy ? 0 : s.levels.aim), spin: motion * (70 + attack * 22), speed: Math.min(s.synchronized ? 2300 : 2600, Math.hypot(b.vx, b.vy) * (s.levels.automation || s.synchronized ? 1.025 : RALLY_ACCELERATION) * (1 + attack * .001)) };
 }
 /** Strength of a light at a level: burst multiplier, share of heat vented, speed factor, curve, or extra orbs. */
 export function lightPower(k: Bonus, l: number) {
@@ -635,6 +642,7 @@ export function parseCampaign(raw: string | null): Campaign {
         n.story = Math.min(storyBeats.length, Math.max(0, Math.floor(v.story || 0)));
         progressStory(n);
         n.storySeen = v.version === 3 ? n.story : Math.min(n.story, Math.max(0, Math.floor(v.storySeen || 0)));
+        skipSilentStages(n);
         n.synchronized = !!v.synchronized && n.levels.sync > 0;
         n.takeoverAt = Array.isArray(v.takeoverAt) ? v.takeoverAt.filter((x: unknown) => typeof x === 'number' && Number.isFinite(x)).slice(0, 100) : [];
         n.history = Array.isArray(v.history) ? v.history.filter((e: RallyEvent) => e && typeof e.text === 'string' && Number.isFinite(e.time)).slice(-40) : [];
