@@ -24,7 +24,7 @@ The whole game works with a keyboard. Shortcut prompts appear when using it; poi
 | ← / → | Move the paddle on the upright phone court |
 | Esc | Pause, resume, or go back; birth a new orb from the upgrades |
 | Space | Pause during play; continue a story beat |
-| 1–9, 0 | Buy the corresponding visible improvement |
+| Arrow keys on the upgrades | Move between parts on the schematic |
 | E | Cool the paddle, once discovered |
 | A | Toggle the paddle assistant, once discovered |
 | C | Toggle the shared circuit; link a court while in improvements |
@@ -41,7 +41,7 @@ The opening starts with a flicker of awareness, then something approaching throu
 
 The same outgoing ball carries the opening into the first real rally. By hand it plays like Pong: where the orb meets your paddle sets its angle, within a small random spread, and moving at contact tilts the return and curves it the way you move. The partner aims its returns toward the far half of the court. Each of your returns banks a little energy and lasting growth in your paddle's speed and thermal efficiency. Every return by hand quickens the orb, so points stay short. Sending the orb past the partner scores a point and pays a bonus that grows with the length of the volley. A miss scores for the partner and pays nothing. Either way the orb visibly slips past the paddle and fades before the point settles. Everything already gathered stays. A stopped drive can still return a ball that reaches it, and serves grow quicker with shared experience.
 
-After the opening, the story speaks only when play changes phase: the first point, won or lost, tells how the orb's light went out and that another can be born; buying the **Paddle assistant** opens the shared rhythm as you leave the upgrades; closing the circuit wakes the room. Between those, new upgrades unlock silently as you play points and buy. Tips appear once per session and fade on their own. From the first point on, every point played by hand ends at the upgrades: the court pauses on the discovered choices, with current and next numerical effects, until you choose **Birth a new orb**. Upgrades are grouped by what they change: **You**, **Your partner**, **The orb**, and **The court**. **Cooling fins** and **Quicker orb** come first; further points and purchases reveal more. Keyboard focus stays usable after purchases.
+After the opening, the story speaks only when play changes phase: the first point, won or lost, tells how the orb's light went out and that another can be born; buying the **Paddle assistant** opens the shared rhythm as you leave the upgrades; closing the circuit wakes the room. Between those, new upgrades unlock silently as you play points and buy. Tips appear once per session and fade on their own. From the first point on, every point played by hand ends at the upgrades: the court pauses on the machine schematic until you choose **Birth a new orb**. Every upgrade is a part wired out from your paddle at the centre, and a part can be built only once the part it wires to has a level. Parts the next phase opens appear as dashed blueprints that say what opens them. Labels mark the regions for **The orb**, **The court**, and **Your partner**; the rest belong to your paddle. Point at, focus, or tap a part to see its current and next effect beside the board, then click it again, press Enter, or choose **Build**. Parts you can afford pulse, and a new part you can build now is lit solid. **Cooling fins** and **Quicker orb** come first. Keyboard focus stays usable after purchases.
 
 ## Warmth and foresight
 
@@ -64,7 +64,7 @@ The partner obeys the same heat rules and grows only through what you buy for it
 
 ## Lights on the court
 
-**The court** upgrades place lights between the paddles. Each kind has its own colour and glyph, appears once at a time, and comes back somewhere new a few seconds after the orb passes through it. Every level makes a light stronger and return sooner. The first lights are offered a few points into play by hand, alongside **Aim sight**.
+**The court** upgrades place lights between the paddles. Each kind has its own colour and glyph, appears once at a time, and comes back somewhere new a few seconds after the orb passes through it. Every level makes a light stronger and return sooner. **Glimmer** is offered a few points into play by hand, alongside **Aim sight**, and the other lights are wired out from it.
 
 - **Glimmer:** a burst of energy, bigger in long volleys. By hand it pays only when you sent the orb through it.
 - **Frost:** whoever sent the orb through it sheds heat at once.
@@ -80,7 +80,7 @@ Once the paddle plays itself, **Assistant's aim** lets it send returns straight 
 
 The **Paddle assistant** follows the researched guide with the player's physical speed and heat limits, and takes over as soon as it is bought. Further levels take shorter steps, recenter while cool, reduce unnecessary corrections, and coast automatically. While the paddle plays itself, the upgrades stay open beside the court and the HUD shows energy per minute, so play becomes choosing what makes the rhythm more efficient. Once the paddle plays itself the rally is shared: points stop paying, and every return from either paddle pays more the longer the volley runs, so a quick orb and a partner that keeps up earn the most. A missed orb is reborn on its own after three seconds. Manual input takes over and closes the upgrades; **A** switches the assistant back on.
 
-Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. Missed lights re-serve; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
+Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court, **Brighter orb**, and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. Missed lights re-serve; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
 
 ## Menus, saves, and developer tools
 
@@ -103,7 +103,7 @@ npm run simulate -- 24 adaptive 21413
 
 Simulation accepts hours up to 168, an `adaptive`, `balanced`, or `greedy` buyer, and an integer seed. Reports and [summary.json](simulation-results/summary.json) are written to `simulation-results/`. Four 24-hour benchmark campaigns check gradual awakening, shared generation, varied partner rhythms, continued upgrades, and late court expansion. Director timings are not human playtest timings.
 
-Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
+Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, the schematic's wiring and blueprints, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium

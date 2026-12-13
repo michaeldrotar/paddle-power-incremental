@@ -93,38 +93,59 @@ button.ability:hover:enabled{background:none;border:0}
 /* Upgrades. By hand they wait for a rest and cover the paused court; once the paddle plays itself they stay open beside it. */
 .shop{position:relative;z-index:2;grid-column:1;grid-row:1/-1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px 24px;color:#dce8d6}
 .game[data-shop="rest"] .shop{background:#0a1013d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade-in .25s ease both}
-.shop-content{max-width:900px;margin:0 auto}
+.shop-content{max-width:1180px;margin:0 auto}
 #workshop .sheet-head{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;margin:0 0 4px;padding:20px 0 12px;background:linear-gradient(#0a1013 82%,#0a101300)}
 .sheet-title small{font:10px var(--mono);letter-spacing:.2em;color:#8fa884;text-transform:uppercase}.sheet-title h2{font-size:24px;font-weight:450;letter-spacing:-.02em;margin:5px 0 0}
 #workshop .wallet{padding:9px 14px;border:1px solid var(--edge);border-radius:999px;background:var(--panel)}#shop-capital{font:600 17px/1 var(--mono);color:#e8f3df}
 #workshop-close{min-height:46px;padding:0 24px;border:0;border-radius:999px;background:var(--lime);color:#13200f;font-size:15px;font-weight:600}
 #workshop-close:hover:enabled{background:#d6ffb0;border:0}
 .sheet-note{margin:0 0 18px;font-size:13px;line-height:1.6;color:#93a58b}.sheet-note:empty{display:none}
-#training{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-#training .track{grid-column:1/-1;margin:14px 0 0;font:600 10px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#8fa884}#training .track:first-child{margin-top:0}
-#training button{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:12px 14px;align-items:start;min-height:150px;padding:16px;text-align:left;border:1px solid #2c3d31;border-radius:18px;background:var(--panel);overflow:hidden;transition:border-color .15s,background .15s}
-#training button:hover:enabled{background:#16241b;border-color:#9abd87}
-#training button:disabled{opacity:1;cursor:default}
-.stat-icon{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#19271e;color:#cfe3c2;font-size:22px}
-.stat-body b{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-weight:600;color:#e6f1dd}.stat-body b small{font:10px var(--mono);white-space:nowrap;color:#98b28b}
-.stat-body p{font-size:12px;line-height:1.55;color:#94ab8b;margin:6px 0 8px}
-.stat-body em{display:block;font:11px/1.6 var(--mono);font-style:normal;color:#b6d3a2}
-.price{grid-column:2;justify-self:end;padding:7px 13px;border-radius:999px;background:#1b2a20;color:#a9c39b;font:700 13px/1 var(--mono);white-space:nowrap}
-#training .ready{border-color:#6f9a5c;box-shadow:inset 0 0 0 1px #6f9a5c}#training .ready .price,#training .ready .stat-icon{background:var(--lime);color:#13200f}
-#training .maxed .price{background:none;color:var(--lime)}
-#training .fill{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--p,0)*100%);background:#c4f79570}#training .ready .fill,#training .maxed .fill{display:none}
+/* The schematic: a blueprint board of parts wired out from your paddle's core. Cells shrink on small screens and the board pans. */
+.machine{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start}
+#training{--cw:clamp(84px,8.4vw,112px);--ch:clamp(88px,9vh,98px);--icon:46px;overflow:auto;overscroll-behavior:contain;border:1px solid #1f3127;border-radius:20px;background:#0b1411;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:24px 24px}
+.board{position:relative;width:calc(7 * var(--cw));height:calc(7 * var(--ch));margin:0 auto}
+.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wire{stroke:#3f5a47;stroke-width:2;vector-effect:non-scaling-stroke}
+.wire[data-state="built"]{stroke:var(--lime);filter:drop-shadow(0 0 3px #c4f79599)}
+.wire[data-state="plan"]{stroke:#30443a;stroke-dasharray:4 6}
+.assembly{position:absolute;left:calc((var(--c) + .5) * var(--cw));top:calc((var(--r) + .5) * var(--ch));transform:translate(-50%,-50%);font:600 9px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:#5f7c5b;white-space:nowrap}
+.node{position:absolute;left:calc((var(--c) + .5) * var(--cw));top:calc((var(--r) + .5) * var(--ch));transform:translate(-50%,calc(var(--icon) / -2));display:flex;flex-direction:column;align-items:center;gap:3px;width:calc(var(--cw) - 6px);min-height:0;padding:0;border:0;border-radius:0;background:none;color:#cfe3c2;text-align:center;box-shadow:none}
+button.node:hover:enabled{background:none;border:0}
+.node-icon{position:relative;display:grid;place-items:center;width:var(--icon);height:var(--icon);border:1px solid #3f5a47;border-radius:14px;background:conic-gradient(#c4f79533 calc(var(--p,0) * 360deg),transparent 0) #0f1a15;color:#b9d1ab;font-size:21px;transition:transform .15s,box-shadow .15s}
+.node[data-state="built"] .node-icon{border-color:#8fc276;background:conic-gradient(#c4f79540 calc(var(--p,0) * 360deg),transparent 0) #1c2f20;color:#eaf7df;box-shadow:0 0 16px #c4f79530}
+.node[data-state="plan"] .node-icon{border-style:dashed;border-color:#3a4f42;background:#0b1411;color:#4d6455}
+/* Affordable parts pulse; a new part you can build now is lit solid. */
+.node.ready .node-icon{border-color:var(--lime);animation:ready 1.8s ease-in-out infinite}
+.node.ready[data-state="open"] .node-icon{background:var(--lime);color:#13200f}
+@keyframes ready{50%{box-shadow:0 0 18px #c4f79577}}
+.node[aria-current] .node-icon{transform:scale(1.08);outline:2px solid #e6f6da;outline-offset:3px}
+.node:focus-visible{outline:none}
+.node-level{position:absolute;right:-8px;bottom:-8px;min-width:20px;padding:2px 5px;border:1px solid #8fc276;border-radius:999px;background:#0a1013;color:var(--lime);font:700 10px/1.2 var(--mono)}
+.node-name,.node-price{padding:0 3px;border-radius:4px;background:#0b1411}
+.node-name{font-size:11px;line-height:1.2;font-weight:600;color:#cfe3c2}
+.node[data-state="plan"] .node-name{color:#5d7563;font-weight:500}
+.node-price{font:700 10px/1 var(--mono);color:#89a27d}.node.ready .node-price{color:var(--lime)}
+.core .node-icon{width:calc(var(--icon) + 10px);height:calc(var(--icon) + 10px);border-radius:50%;border-color:var(--lime);background:#16261b;color:var(--lime);box-shadow:0 0 22px #c4f79540}
+.core{transform:translate(-50%,calc((var(--icon) + 10px) / -2))}
+#part{display:grid;gap:10px;padding:18px;border:1px solid var(--edge);border-radius:20px;background:var(--panel)}
+.part-head{display:flex;align-items:center;gap:12px}.part-head .node-icon{flex:none;background:#19271e;color:#cfe3c2}
+.part-head small{font:10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#8fa884}.part-head h3{margin:3px 0 0;font-size:17px;font-weight:600;color:#e6f1dd}
+#part>p{margin:0;font-size:13px;line-height:1.55;color:#a4b89a}
+#part em{display:block;font:11px/1.6 var(--mono);font-style:normal;color:#b6d3a2}
+#part .part-note{font:12px/1.5 var(--mono);color:#8fa884}
+#part .build{min-height:44px;border:0;border-radius:999px;background:var(--lime);color:#13200f;font-weight:600}
+#part .build:disabled{background:#1b2a20;color:#7f9874;opacity:1}
 #ownership{display:grid;gap:12px;margin-top:22px;padding:18px;border:1px solid var(--edge);border-radius:18px;background:var(--panel)}
 #ownership p{margin:0;font-size:12px;line-height:1.6;color:#95ad8a}#ownership .meter i{background:var(--lime)}#ownership button{width:100%;border-radius:14px}
 
-/* Docked: a narrow column of compact cards. The HUD already shows energy. */
+/* Docked: the schematic in a narrow column, with smaller parts and names left to the detail panel. The HUD already shows energy. */
 .game[data-shop="dock"]{grid-template-columns:minmax(0,1fr) clamp(290px,30vw,400px)}
 .game[data-shop="dock"] #workshop{grid-column:2;padding:0 14px 18px;border-left:1px solid var(--edge);background:#0c1411}
 .game[data-shop="dock"] #workshop .sheet-head{grid-template-columns:1fr;padding-top:16px;background:linear-gradient(#0c1411 82%,#0c141100)}
-.game[data-shop="dock"] #workshop .wallet,.game[data-shop="dock"] #workshop .stat-body p{display:none}
-.game[data-shop="dock"] #training{grid-template-columns:1fr;gap:8px}
-.game[data-shop="dock"] #training button{grid-template-columns:auto 1fr auto;grid-template-rows:auto;align-items:center;min-height:0;padding:12px;gap:12px}
-.game[data-shop="dock"] #workshop .stat-icon{grid-row:auto;width:36px;height:36px;border-radius:11px;font-size:18px}
-.game[data-shop="dock"] #workshop .price{grid-column:3}.game[data-shop="dock"] #workshop .stat-body b{font-size:14px}
+.game[data-shop="dock"] #workshop .wallet,.game[data-shop="dock"] .node-name,.game[data-shop="dock"] #part>p{display:none}
+.game[data-shop="dock"] .machine{grid-template-columns:1fr;gap:10px}
+.game[data-shop="dock"] #training{--cw:62px;--ch:64px;--icon:38px}
+.game[data-shop="dock"] #part{gap:8px;padding:12px 14px}.game[data-shop="dock"] #part .build{min-height:40px}
 /* Pause is a full game state; its choices use the same paddle marker as Begin. */
 .game-prompt{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:168px;min-height:48px;padding:12px 25px;border:0;border-radius:0;background:transparent;color:#b7cbaa;box-shadow:none;font:400 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;transition:color 100ms ease;text-shadow:0 0 16px #b7d7a41a;touch-action:manipulation}
 .game-prompt::before{content:"";position:absolute;left:5px;top:50%;width:3px;height:12px;background:currentColor;opacity:.35;transform:translate(-4px,-50%);transition:transform 100ms ease,opacity 100ms ease}
@@ -165,9 +186,10 @@ html:not([data-input="keyboard"]) .menu-keyboard-hint,html:not([data-input="keyb
 #menu .menu-tool[data-shortcut]::after{position:absolute;right:10px;top:14px}
 .menu-entry[data-shortcut]::after{position:absolute;right:calc(100% + 8px);top:50%;margin:0;transform:translateY(-50%)}
 .ability[data-shortcut]::after{position:absolute;top:-4px;right:2px;margin:0;background:#0a1013}
-#training button[data-shortcut]::after{position:absolute;top:8px;left:8px;margin:0;background:#0a1013}
 #next-round[data-shortcut]::after,#workshop-close[data-shortcut]::after{border-color:#13200f40;color:#3b5530}
 
+/* Narrow screens stack the detail panel under the board and keep it in reach. */
+@media(max-width:980px){.machine{grid-template-columns:1fr}#part{position:sticky;bottom:0;z-index:1;box-shadow:0 -12px 24px #0a1013}}
 @media(max-width:600px){
  .hud{padding:10px 12px 6px;min-height:58px;gap:8px}
  #capital{font-size:20px}.score b{font-size:28px}.score>span{font-size:9px;letter-spacing:.12em}
@@ -178,7 +200,6 @@ html:not([data-input="keyboard"]) .menu-keyboard-hint,html:not([data-input="keyb
  .point-message{min-width:210px;padding:18px 18px}
  #workshop .sheet-head{grid-template-columns:1fr auto;gap:10px 12px}#workshop .sheet-title{grid-column:1/-1}#workshop .wallet{justify-self:start}
  .sheet-title h2{font-size:20px}
- #training{grid-template-columns:1fr}#training button{min-height:0;padding:14px}
  #menu.pause-screen{padding:24px 24px max(24px,env(safe-area-inset-bottom))}
  #menu.pause-screen .screen-content{min-height:calc(100dvh - 48px)}
  .pause-heading h1{font-size:44px;margin:20px 0 12px}

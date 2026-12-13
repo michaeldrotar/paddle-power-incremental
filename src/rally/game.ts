@@ -1,5 +1,5 @@
 import './game.css';
-import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
+import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, revealed, blueprintNote, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
@@ -7,7 +7,7 @@ import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, SLIP, 
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
-const icon: Record<Stat | 'menu' | 'pause', string> = {
+const icon: Record<Stat | 'menu' | 'pause' | 'core', string> = {
     recovery: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
     endurance: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
     capacity: 'M7 6h10v15H7zM10 3h4v3M10 11h4M10 16h4',
@@ -29,9 +29,34 @@ const icon: Record<Stat | 'menu' | 'pause', string> = {
     aimAssist: 'M4 18 20 6M4 18l16-4M4 18l16 2M17 18h4M19 16v4',
     glimmer: lights.glimmer.glyph, frost: lights.frost.glyph, gust: lights.gust.glyph, drift: lights.drift.glyph, eddy: lights.eddy.glyph, mirror: lights.mirror.glyph, prism: lights.prism.glyph,
     menu: 'M4 7h16M4 12h16M4 17h16',
-    pause: 'M8 5v14M16 5v14'
+    pause: 'M8 5v14M16 5v14',
+    core: 'M10 3h4v18h-4zM6 8v8M18 8v8'
 };
 const trackName: Record<Track, string> = { you: 'You', partner: 'Your partner', orb: 'The orb', court: 'The court' };
+/** Where each part sits on the machine schematic, in grid cells around your paddle's core at the centre. */
+const CORE: [number, number] = [3, 3];
+const at: Record<Stat, [number, number]> = { drive: [0, 3], endurance: [1, 3], recovery: [2, 3], capacity: [1, 2], reach: [2, 4], attack: [1, 4], aim: [2, 2], orbSpeed: [3, 2], income: [3, 1], sync: [3, 0], analysis: [3, 4], bank1: [3, 5], bank2: [3, 6], automation: [4, 5], aimAssist: [5, 5], glimmer: [4, 2], frost: [4, 1], gust: [5, 1], eddy: [6, 1], drift: [5, 2], mirror: [6, 2], prism: [5, 0], mateReach: [5, 3], mateSight: [6, 3], mateCooling: [5, 4], mateDrive: [6, 4] };
+/** Assembly labels sit in empty cells beside their parts. */
+const assemblies: [Track, number, number][] = [['orb', 2, 0], ['court', 6, 0], ['partner', 6, 5]];
+const partState = (s: Campaign, k: Stat) => s.levels[k] ? 'built' : unlocked(s, k) ? 'open' : 'plan';
+/** The part shown in detail: the one pointed at or focused, else the first that can be built now. */
+let selected: Stat | null = null;
+function selection(s: Campaign) {
+    const shown = (Object.keys(stats) as Stat[]).filter(k => revealed(s, k));
+    return selected && shown.includes(selected) ? selected : shown.find(k => affordable(s, k)) ?? shown.find(k => unlocked(s, k) && s.levels[k] < cap(s, k)) ?? shown[0];
+}
+function schematic(s: Campaign) {
+    const shown = (Object.keys(stats) as Stat[]).filter(k => revealed(s, k)), cell = ([c, r]: [number, number]) => `--c:${c};--r:${r}`;
+    const wires = shown.map(k => { const [x1, y1] = stats[k].parent ? at[stats[k].parent!] : CORE, [x2, y2] = at[k]; return `<line class="wire" data-state="${partState(s, k)}" x1="${x1 + .5}" y1="${y1 + .5}" x2="${x2 + .5}" y2="${y2 + .5}"/>`; }).join('');
+    const labels = assemblies.filter(([t]) => shown.some(k => stats[k].track === t)).map(([t, c, r]) => `<span class="assembly" style="${cell([c, r])}">${trackName[t]}</span>`).join('');
+    const nodes = shown.map(k => { const lv = s.levels[k], max = lv >= cap(s, k), st = partState(s, k); return `<button class="node" data-stat="${k}" data-state="${st}" style="${cell(at[k])}" aria-label="${stats[k].name}${lv ? `, level ${lv}` : ''}"${st === 'plan' ? ' aria-disabled="true"' : ''}><span class="node-icon">${svg(icon[k])}${lv ? `<b class="node-level">${max ? 'MAX' : lv}</b>` : ''}</span><span class="node-name">${stats[k].name}</span>${st === 'plan' || max ? '' : `<span class="node-price">${money(cost(s, k))} e</span>`}</button>`; }).join('');
+    return `<div class="board"><svg class="wires" viewBox="0 0 7 7" preserveAspectRatio="none" aria-hidden="true">${wires}</svg>${labels}<div class="node core" style="${cell(CORE)}" aria-hidden="true"><span class="node-icon">${svg(icon.core)}</span><span class="node-name">Your paddle</span></div>${nodes}</div>`;
+}
+function partDetails(s: Campaign, k: Stat) {
+    const lv = s.levels[k], max = lv >= cap(s, k), st = partState(s, k), effect = upgradeEffect(s, k);
+    const action = st === 'plan' ? `<p class="part-note">${blueprintNote(s, k)}</p>` : max ? '<p class="part-note">Fully built.</p>' : `<button class="build" data-build="${k}"${s.capital < cost(s, k) ? ' disabled' : ''}>${lv ? 'Upgrade' : 'Build'} · ${money(cost(s, k))} e</button>`;
+    return `<div class="part-head"><span class="node-icon">${svg(icon[k])}</span><div><small>${trackName[stats[k].track]}${lv ? ` · Level ${lv}` : ''}</small><h3>${stats[k].name}</h3></div></div><p>${stats[k].description}</p>${effect === stats[k].description ? '' : `<em>${effect}</em>`}${action}`;
+}
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function replay(el: HTMLElement, className: string) { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); }
 const markup = new Map<string, string>();
@@ -64,11 +89,11 @@ let live = load(), state = live, sandbox = false, director = false, operator = l
     x: number;
     y: number;
 }[] = [], seenReturns = 0;
-let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
+let shownShop = '', floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
 const tipsShown = new Set<string>();
 $('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
 <section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Birth a new orb</button></div></section>
-<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Birth a new orb</button></div><p id="workshop-note" class="sheet-note"></p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
+<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Birth a new orb</button></div><p id="workshop-note" class="sheet-note"></p><div class="machine"><div id="training" role="group" aria-label="Machine schematic"></div><aside id="part" aria-live="polite"></aside></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
 <section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
@@ -82,7 +107,7 @@ function setScreen(next: Screen) {
     else if (next === 'opening') $('#play').focus();
     else if (next === 'lab') $('#lab-close').focus();
     else if (next === 'journal') $('#journal-close').focus();
-    else if (next === 'upgrades') ($('#training button:enabled') ?? $('#workshop-close')).focus();
+    else if (next === 'upgrades') ($(`#training [data-stat="${selection(state)}"]`) ?? $('#workshop-close')).focus({ preventScroll: true });
 }
 function openMenu() { menuOrigin = screen === 'opening' ? 'opening' : 'playing'; persist(); setScreen('menu'); }
 function resume() { setScreen(menuOrigin); }
@@ -201,9 +226,15 @@ function render() {
     $('#generator').hidden = !s.levels.sync;
     $('#generator-label').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
     $('#generator').classList.toggle('active', s.synchronized);
-    const available = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k));
-    html('#training', available.map((k,i) => `${i === 0 || stats[available[i - 1]].track !== stats[k].track ? `<h3 class="track">${trackName[stats[k].track]}</h3>` : ''}<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span class="stat-icon">${svg(icon[k])}</span><span class="stat-body"><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p>${upgradeEffect(s, k) === stats[k].description ? '' : `<em>${upgradeEffect(s, k)}</em>`}</span><strong class="price">${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong><span class="fill"></span></button>`).join(''));
-    for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', affordable(s, k)); b.classList.toggle('maxed', s.levels[k] >= cap(s, k)); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
+    if (shop) {
+        html('#training', schematic(s));
+        const chosen = selection(s);
+        html('#part', partDetails(s, chosen));
+        for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', affordable(s, k)); b.toggleAttribute('aria-current', k === chosen); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
+        // Each time the schematic opens, bring the part in focus into view.
+        if (shop !== shownShop) $(`#training [data-stat="${chosen}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    shownShop = shop;
     $('#ownership').hidden = s.story < 6;
     $('#acquire-open').textContent = 'Link another court';
     $('#control-label').textContent = `${s.control.toFixed(1)} / ${controlTarget(s)} connection · ${money(takeoverCost(s))} e to link a court`;
@@ -254,19 +285,21 @@ $('#audio').onclick = () => {
 $('#focus').onclick = () => { useFocus(state); render(); canvas.focus(); };
 $('#operator').onclick = () => { operator = !operator; render(); canvas.focus(); };
 $('#generator').onclick = () => { state.synchronized = !state.synchronized; startRound(state); persist(); render(); };
-$('#training').onclick = e => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stat]');
-    const k = b?.dataset.stat as Stat;
-    if (b && buy(state, k)) {
-        // The first assistant takes over at once: the next rally plays itself.
-        if (k === 'automation' && state.levels.automation === 1) operator = true;
-        beep(660);
-        persist();
-        if (state.storySeen < state.story)
-            setScreen('playing');
-        render();
-    }
-};
+function purchase(k: Stat) {
+    if (!buy(state, k)) return;
+    // The first assistant takes over at once: the next rally plays itself.
+    if (k === 'automation' && state.levels.automation === 1) operator = true;
+    beep(660);
+    persist();
+    render();
+}
+const partAt = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('#training [data-stat]')?.dataset.stat as Stat | undefined;
+const choose = (k: Stat) => { if (k !== selected) { selected = k; render(); } };
+// A mouse points at a part to inspect it and clicks to build; touch taps once to inspect and again to build.
+$('#training').onpointerover = e => { const k = partAt(e); if (k && e.pointerType === 'mouse') choose(k); };
+$('#training').addEventListener('focusin', e => { const k = partAt(e); if (k && (e.target as HTMLElement).matches(':focus-visible')) choose(k); });
+$('#training').onclick = e => { const k = partAt(e); if (!k) return; if (k === selection(state)) purchase(k); else choose(k); };
+$('#part').onclick = e => { const k = (e.target as HTMLElement).closest<HTMLElement>('[data-build]')?.dataset.build as Stat | undefined; if (k) purchase(k); };
 $('#acquire-open').onclick = () => {
     if (takeover(state, (['wall', 'trickster', 'marathon', 'press'] as Style[])[state.rival % 4])) {
         persist();
@@ -316,6 +349,14 @@ window.addEventListener('keydown', e => {
  }
  if(field)return;
  if(screen==='playing'&&k===' '){e.preventDefault();if(!e.repeat)openMenu();return;}
+ const part=(document.activeElement as HTMLElement|null)?.closest<HTMLElement>('#training [data-stat]');
+ if(part&&k.startsWith('arrow')){
+  // Arrows follow the schematic: the nearest part in that direction.
+  e.preventDefault();
+  const [dx,dy]=({arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]} as Record<string,number[]>)[k]??[0,0],[x,y]=at[part.dataset.stat as Stat];
+  const next=[...document.querySelectorAll<HTMLElement>('#training [data-stat]')].map(el=>{const [nx,ny]=at[el.dataset.stat as Stat],along=(nx-x)*dx+(ny-y)*dy;return {el,along,score:along+Math.abs((nx-x)*dy-(ny-y)*dx)*2};}).filter(o=>o.along>0).sort((a,b)=>a.score-b.score)[0];
+  next?.el.focus();return;
+ }
  if(screen!=='playing'&&screen!=='signal'&&(k==='arrowup'||k==='arrowdown')){
   e.preventDefault();
   const container=screen==='upgrades'?$('#workshop'):$('#'+screen);
@@ -327,7 +368,7 @@ window.addEventListener('keydown', e => {
  const nativeConfirm=screen!=='playing'&&(k==='enter'||k===' ')&&(e.target as HTMLElement).matches('button,a');
  if(!nativeConfirm){
   const action=shortcuts[screen]?.find(a=>a.key===k);
-  const el=action?$(action.selector):screen==='upgrades'||screen==='playing'&&playsItself()?document.querySelector<HTMLElement>(`#training [data-shortcut="${CSS.escape(k)}"]`):null;
+  const el=action?$(action.selector):null;
   if(usable(el)){e.preventDefault();if(!e.repeat){el.focus({preventScroll:true});el.click();}return;}
  }
  if(screen!=='playing')return;

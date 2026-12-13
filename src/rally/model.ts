@@ -108,38 +108,41 @@ export interface Campaign {
     syncEnergy: number;
     sharedReturns: number;
 }
+/** Every upgrade is a part of the machine schematic: it hangs from a parent part (none: your paddle's core) and opens at a story stage. */
 export const stats: Record<Stat, {
     name: string;
     base: number;
     description: string;
+    opens: number;
+    parent?: Stat;
     track: Track;
 }> = {
-    recovery: { name: 'Cooling fins', base: 12, description: 'Shed heat faster. Standing still cools four times as fast as moving.', track: 'you' },
-    endurance: { name: 'Low-friction bearings', base: 24, description: 'Generate less heat for every pixel you actually travel.', track: 'you' },
-    capacity: { name: 'Heat reservoir', base: 42, description: 'Hold more heat before shutdown. A wider safe operating window.', track: 'you' },
-    analysis: { name: 'Landing guide', base: 35, description: 'See a broad landing band. Each level narrows it; level 6 is exact.', track: 'you' },
-    reach: { name: 'Longer paddle', base: 38, description: 'Add 7 px of coverage. Intercept balls with less travel.', track: 'you' },
-    drive: { name: 'Efficient drive', base: 48, description: 'Travel 8% faster and generate 3% less heat per pixel.', track: 'you' },
-    attack: { name: 'Resonant returns', base: 64, description: 'Add energy and curve to each return. By hand, the curve follows your paddle’s motion.', track: 'you' },
-    aim: { name: 'Aim sight', base: 40, description: 'See where your return can fly. Each level narrows the paths it can take.', track: 'you' },
-    bank1: { name: 'One-bounce forecast', base: 650, description: 'Keep the landing guide after one wall bounce. Requires a landing guide.', track: 'you' },
-    bank2: { name: 'Two-bounce forecast', base: 4800, description: 'Forecast through two wall bounces. A major leap in foresight.', track: 'you' },
-    automation: { name: 'Paddle assistant', base: 650, description: 'Let go. An assistant follows your guide, obeying the same heat and speed limits.', track: 'you' },
-    aimAssist: { name: 'Assistant’s aim', base: 900, description: 'The assistant sends returns through helpful lights while keeping them in your partner’s reach.', track: 'you' },
-    mateDrive: { name: 'Partner’s drive', base: 40, description: 'Your partner travels 8% faster and makes 3% less heat per pixel.', track: 'partner' },
-    mateReach: { name: 'Partner’s paddle', base: 35, description: 'Add 7 px to your partner’s paddle. It reaches more of your returns.', track: 'partner' },
-    mateCooling: { name: 'Partner’s cooling', base: 30, description: 'Your partner sheds heat faster, makes less of it and holds more before shutdown.', track: 'partner' },
-    mateSight: { name: 'Partner’s foresight', base: 55, description: 'Your partner reads the orb more exactly. Level 6 never misjudges it.', track: 'partner' },
-    orbSpeed: { name: 'Quicker orb', base: 20, description: 'Every new orb flies 8% faster. Harder for both of you to reach, and every exchange comes sooner.', track: 'orb' },
-    income: { name: 'Brighter orb', base: 110, description: 'Every return and point carries 12% more energy.', track: 'orb' },
-    sync: { name: 'Close the circuit', base: 9000, description: 'Link both paddles. Three orbs become a shared power source. Requires a linked court and sustainable cooling.', track: 'orb' },
-    glimmer: { name: 'Glimmer', base: 18, description: 'Send the orb through it for a burst of energy, bigger in long volleys.', track: 'court' },
-    frost: { name: 'Frost', base: 26, description: 'Whoever sends the orb through it sheds heat at once.', track: 'court' },
-    gust: { name: 'Gust', base: 30, description: 'The orb leaps ahead. Harder to reach, and the exchange comes sooner.', track: 'court' },
-    drift: { name: 'Drift', base: 30, description: 'The orb slows down, buying time to reach it.', track: 'court' },
-    eddy: { name: 'Eddy', base: 45, description: 'The orb bends away from whoever must catch it, still heading the same way.', track: 'court' },
-    mirror: { name: 'Mirror', base: 60, description: 'The orb turns back toward whoever sent it, at the same angle.', track: 'court' },
-    prism: { name: 'Prism', base: 120, description: 'The orb splits as it passes. The extra light can score or fade, but never costs a point.', track: 'court' }
+    recovery: { name: 'Cooling fins', base: 12, description: 'Shed heat faster. Standing still cools four times as fast as moving.', opens: 1, track: 'you' },
+    endurance: { name: 'Low-friction bearings', base: 24, description: 'Generate less heat for every pixel you actually travel.', opens: 2, parent: 'recovery', track: 'you' },
+    capacity: { name: 'Heat reservoir', base: 42, description: 'Hold more heat before shutdown. A wider safe operating window.', opens: 3, parent: 'recovery', track: 'you' },
+    analysis: { name: 'Landing guide', base: 35, description: 'See a broad landing band. Each level narrows it; level 6 is exact.', opens: 3, track: 'you' },
+    reach: { name: 'Longer paddle', base: 38, description: 'Add 7 px of coverage. Intercept balls with less travel.', opens: 3, track: 'you' },
+    drive: { name: 'Efficient drive', base: 48, description: 'Travel 8% faster and generate 3% less heat per pixel.', opens: 4, parent: 'endurance', track: 'you' },
+    attack: { name: 'Resonant returns', base: 64, description: 'Add energy and curve to each return. By hand, the curve follows your paddle’s motion.', opens: 4, parent: 'reach', track: 'you' },
+    aim: { name: 'Aim sight', base: 40, description: 'See where your return can fly. Each level narrows the paths it can take.', opens: 2, track: 'you' },
+    bank1: { name: 'One-bounce forecast', base: 650, description: 'Keep the landing guide after one wall bounce. Requires a landing guide.', opens: 4, parent: 'analysis', track: 'you' },
+    bank2: { name: 'Two-bounce forecast', base: 4800, description: 'Forecast through two wall bounces. A major leap in foresight.', opens: 5, parent: 'bank1', track: 'you' },
+    automation: { name: 'Paddle assistant', base: 650, description: 'Let go. An assistant follows your guide, obeying the same heat and speed limits.', opens: 5, parent: 'analysis', track: 'you' },
+    aimAssist: { name: 'Assistant’s aim', base: 900, description: 'The assistant sends returns through helpful lights while keeping them in your partner’s reach.', opens: 6, parent: 'automation', track: 'you' },
+    mateDrive: { name: 'Partner’s drive', base: 40, description: 'Your partner travels 8% faster and makes 3% less heat per pixel.', opens: 5, parent: 'mateCooling', track: 'partner' },
+    mateReach: { name: 'Partner’s paddle', base: 35, description: 'Add 7 px to your partner’s paddle. It reaches more of your returns.', opens: 5, track: 'partner' },
+    mateCooling: { name: 'Partner’s cooling', base: 30, description: 'Your partner sheds heat faster, makes less of it and holds more before shutdown.', opens: 5, track: 'partner' },
+    mateSight: { name: 'Partner’s foresight', base: 55, description: 'Your partner reads the orb more exactly. Level 6 never misjudges it.', opens: 5, parent: 'mateReach', track: 'partner' },
+    orbSpeed: { name: 'Quicker orb', base: 20, description: 'Every new orb flies 8% faster. Harder for both of you to reach, and every exchange comes sooner.', opens: 1, track: 'orb' },
+    income: { name: 'Brighter orb', base: 110, description: 'Every return and point carries 12% more energy.', opens: 5, parent: 'orbSpeed', track: 'orb' },
+    sync: { name: 'Close the circuit', base: 9000, description: 'Link both paddles. Three orbs become a shared power source. Requires a linked court and sustainable cooling.', opens: 6, parent: 'income', track: 'orb' },
+    glimmer: { name: 'Glimmer', base: 18, description: 'Send the orb through it for a burst of energy, bigger in long volleys.', opens: 2, track: 'court' },
+    frost: { name: 'Frost', base: 26, description: 'Whoever sends the orb through it sheds heat at once.', opens: 3, parent: 'glimmer', track: 'court' },
+    gust: { name: 'Gust', base: 30, description: 'The orb leaps ahead. Harder to reach, and the exchange comes sooner.', opens: 3, parent: 'glimmer', track: 'court' },
+    drift: { name: 'Drift', base: 30, description: 'The orb slows down, buying time to reach it.', opens: 3, parent: 'glimmer', track: 'court' },
+    eddy: { name: 'Eddy', base: 45, description: 'The orb bends away from whoever must catch it, still heading the same way.', opens: 4, parent: 'gust', track: 'court' },
+    mirror: { name: 'Mirror', base: 60, description: 'The orb turns back toward whoever sent it, at the same angle.', opens: 4, parent: 'drift', track: 'court' },
+    prism: { name: 'Prism', base: 120, description: 'The orb splits as it passes. The extra light can score or fade, but never costs a point.', opens: 4, parent: 'gust', track: 'court' }
 };
 export const styles: Record<Style, {
     name: string;
@@ -175,10 +178,18 @@ export function addEvent(s: Campaign, kind: string, text: string) {
     if (s.history.length > 40)
         s.history.shift();
 }
+/** What reaches each story stage, and how a blueprint waiting on it says so. */
+const stages: [(s: Campaign, points: number) => boolean, string][] = [
+    [(s, p) => p >= 1, 'after the first point'],
+    [(s, p) => s.sharedReturns >= 48 || p >= 3, 'after 3 points'],
+    [(s, p) => s.sharedReturns >= 64 || p >= 5, 'after 5 points'],
+    [(s, p) => s.purchases >= 5 && (s.sharedReturns >= 80 || p >= 8), 'after 8 points and 5 upgrades'],
+    [s => s.levels.analysis >= 2 && s.purchases >= 12, 'with Landing guide level 2 and 12 upgrades'],
+    [s => s.levels.automation > 0, 'once the Paddle assistant is built'],
+    [s => s.levels.sync > 0, 'once the circuit is closed']
+];
 export function progressStory(s: Campaign) {
-    const points = s.wins + s.losses;
-    const conditions = [points >= 1, s.sharedReturns >= 48 || points >= 3, s.sharedReturns >= 64 || points >= 5, s.purchases >= 5 && (s.sharedReturns >= 80 || points >= 8), s.levels.analysis >= 2 && s.purchases >= 12, s.levels.automation > 0, s.levels.sync > 0];
-    while (s.story < conditions.length && conditions[s.story]) {
+    while (s.story < stages.length && stages[s.story][0](s, s.wins + s.losses)) {
         const beat = storyBeats[s.story];
         if (beat) addEvent(s, 'story', beat.title);
         s.story++;
@@ -188,17 +199,20 @@ export function progressStory(s: Campaign) {
 /** Silent stages need no acknowledgement; only a beat that tells a story waits for the player. */
 function skipSilentStages(s: Campaign) { while (s.storySeen < s.story && !storyBeats[s.storySeen]) s.storySeen++; }
 export function acknowledgeStory(s: Campaign) { s.storySeen = Math.min(s.story, s.storySeen + 1); skipSilentStages(s); }
-/** The story beat at which each light, and the sight to aim at them, is offered. */
-const courtUnlock: Partial<Record<Stat, number>> = { glimmer: 2, aim: 2, frost: 3, gust: 3, drift: 3, eddy: 4, mirror: 4, prism: 4 };
+/** What a part needs beyond its parent and story stage, and how its blueprint says so. */
+const needs: Partial<Record<Stat, [(s: Campaign) => boolean, string]>> = {
+    prism: [s => s.levels.glimmer >= 2, 'Needs Glimmer level 2.'],
+    aimAssist: [s => bonuses.some(b => s.levels[b] > 0), 'Needs a light on the court.'],
+    sync: [s => s.takeovers > 0 && s.levels.recovery >= 5 && s.levels.endurance >= 5 && s.levels.capacity >= 3, 'Needs a linked court, Cooling fins 5, Low-friction bearings 5 and Heat reservoir 3.']
+};
+const parentBuilt = (s: Campaign, k: Stat) => !stats[k].parent || s.levels[stats[k].parent] > 0;
 export function unlocked(s: Campaign, k: Stat) {
-    if (s.levels[k] > 0)
-        return true;
-    if (courtUnlock[k] !== undefined)
-        return s.story >= courtUnlock[k] && (k !== 'prism' || s.levels.glimmer >= 2);
-    if (k === 'aimAssist')
-        return s.levels.automation > 0 && bonuses.some(b => s.levels[b] > 0);
-    return k === 'recovery' || k === 'orbSpeed' ? s.story >= 1 : stats[k].track === 'partner' ? s.story >= 5 : k === 'endurance' ? s.story >= 2 : ['capacity', 'analysis', 'reach'].includes(k) ? s.story >= 3 : ['drive', 'attack', 'bank1'].includes(k) ? s.story >= 4 && (k !== 'bank1' || s.levels.analysis > 0) : k === 'bank2' ? s.story >= 5 && s.levels.bank1 > 0 : k === 'automation' ? s.story >= 5 : k === 'income' ? s.story >= 5 : k === 'sync' ? s.story >= 6 && s.takeovers > 0 && s.levels.recovery >= 5 && s.levels.endurance >= 5 && s.levels.capacity >= 3 : false;
+    return s.levels[k] > 0 || parentBuilt(s, k) && s.story >= stats[k].opens && (needs[k]?.[0](s) ?? true);
 }
+/** The next step of the machine shows as a blueprint once its parent is built; anything further stays hidden. */
+export const revealed = (s: Campaign, k: Stat) => s.levels[k] > 0 || parentBuilt(s, k) && s.story + 1 >= stats[k].opens;
+/** Why a revealed part cannot be built yet. */
+export const blueprintNote = (s: Campaign, k: Stat) => s.story < stats[k].opens ? `Opens ${stages[stats[k].opens - 1][1]}.` : needs[k]?.[1] ?? '';
 export function cap(s: Campaign, k: Stat) { return ['bank1', 'bank2', 'sync'].includes(k) ? 1 : k === 'prism' ? 3 : k === 'mirror' || k === 'aimAssist' ? 4 : k === 'aim' || k === 'automation' ? 5 : k === 'orbSpeed' ? 24 : k === 'analysis' || k === 'mateSight' || stats[k].track === 'court' ? 6 : k === 'reach' ? 18 : k === 'attack' ? 14 : 16 + s.takeovers * 2; }
 export const cost = (s: Campaign, k: Stat) => Math.ceil(stats[k].base * 1.4 ** s.levels[k]);
 export function buy(s: Campaign, k: Stat) {
