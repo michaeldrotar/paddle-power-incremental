@@ -45,7 +45,7 @@ The story continues through finding each other, learning warmth, anticipating th
 
 ## Warmth and foresight
 
-Movement generates heat. Warmth increases speed and accelerates further heat generation; at capacity, the drive stops until heat falls below 40%. The paddle remains solid while venting. Standing still produces no movement heat and cools four times as quickly as moving, after a short delay. Bursts and early positioning save heat.
+Movement generates heat, shown only by each paddle's color: pale when cool, yellow past half capacity, red near shutdown. Warmth increases speed and accelerates further heat generation; at capacity, the drive stops until heat falls below 40%. The paddle remains solid while venting. Standing still produces no movement heat and cools four times as quickly as moving, after a short delay. Bursts and early positioning save heat.
 
 - **Cooling fins:** shed heat faster.
 - **Low-friction bearings:** generate less heat per pixel traveled.
@@ -72,7 +72,7 @@ Shared returns also build connection. Gather connection and energy to **Link ano
 
 Opening, play, narration, pause menu, improvements, journal, and simulator are explicit game states. The full-screen pause menu and submenus stop the court. Resume continues at the same position. **Replay opening** is isolated from the career; **Return to career** restores it. Existing capital, training, completed introductions, and court expansion progress are retained when loading saves.
 
-Careers save every three real seconds, on purchases, and on leaving. Reload retains progression and starts a fresh rally. Manual play pauses on loss of focus. Enabled automation or a shared circuit can catch up the same simulation when returning to a background tab, up to eight hours. Closing the page grants no offline credit.
+Careers save every three real seconds, on purchases, and on leaving. Reload retains progression and starts a fresh rally. Play continues when the window loses focus; held keys are released. Enabled automation or a shared circuit can catch up the same simulation when returning to a background tab, up to eight hours. Closing the page grants no offline credit.
 
 **Dev mode on** is enabled by default and labeled on the title, court, and menu. Its toggle persists separately from career progress. **Simulator** runs rapid seeded campaigns and offers checkpoints watched at 1×, 10×, or 100×. The director chooses upgrades, reads trajectories exactly, manages heat, and links courts while obeying physical movement limits. Rapid and watched runs use identical fixed steps. Reports can be downloaded; career and sandbox saves stay isolated. Automatic narration acknowledgment means reported timings measure active play.
 

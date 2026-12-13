@@ -1,4 +1,4 @@
-import { introLight,introBallVisibility,introPartnerVisibility,WARMTH_HIT } from './intro.ts';
+import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
 import { attributes, guide, storyBeats, clock, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
 const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
@@ -20,7 +20,7 @@ export const toScreen = (x: number, y: number): [number, number] => view.rot ? [
 export const upright = () => view.rot;
 /** Court height under a CSS px point within the canvas. */
 export const courtY = (px: number, py: number) => view.rot ? (px - view.ox) / view.k : (py - view.oy) / view.k;
-export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: boolean, trail: {
+export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
     x: number;
     y: number;
 }[], floats: Float[] = []) {
@@ -94,14 +94,8 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
         ctx.roundRect(x, p.y - a.height / 2, 12, a.height, 4);
         ctx.fill();
         ctx.shadowBlur = 0;
-        if (s.story >= 2||learning&&s.intro.hits>=WARMTH_HIT) {
-            ctx.fillStyle = '#ffffff16';
-            ctx.fillRect(enemy ? 970 : 24, p.y - a.height / 2, 3, a.height);
-            ctx.fillStyle = learning&&s.intro.hits===0?'#9aa895':heatColor(p.heat/a.capacity);
-            ctx.fillRect(enemy ? 970 : 24, p.y - a.height / 2, 3, a.height * Math.min(1, p.heat / a.capacity));
-            if (p.locked)
-                venting.push([enemy ? 900 : 100, p.y]);
-        }
+        if (p.locked)
+            venting.push([enemy ? 900 : 100, p.y]);
     }
     ctx.globalAlpha = 1;
     // The ball keeps a legible size on every screen.
@@ -154,13 +148,5 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
         ctx.fillText(f.text, sx, sy - 14 - (1 - f.life) * 30);
     }
     ctx.globalAlpha = 1;
-    if (paused) {
-        ctx.fillStyle = '#0a1013a0';
-        ctx.fillRect(0, 0, ctx.canvas.width / dpr, ctx.canvas.height / dpr);
-        ctx.fillStyle = '#b3c3af';
-        ctx.font = `17px ${MONO}`;
-        const [sx, sy] = toScreen(500, 285);
-        ctx.fillText('PAUSED', sx, sy);
-    }
 }
 export function journal(s: Campaign) { return storyBeats.slice(0, s.storySeen).map((b, i) => `<article><small>0${i + 1}</small><h3>${b.title}</h3><p>${b.text.replaceAll('\n', '<br>')}</p></article>`).join('') || '<p>The court has not spoken yet.</p>'; }

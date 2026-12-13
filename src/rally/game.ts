@@ -1,13 +1,13 @@
 import './game.css';
-import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, attributes, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
+import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
-import { introLight,introNarrationOpacity,INTRO_RETURNS,WARMTH_HIT } from './intro.ts';
+import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
 import { drawCourt, journal, fitCourt, toScreen, courtY, upright, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
-const icon: Record<Stat | 'menu' | 'pause' | 'heat', string> = {
+const icon: Record<Stat | 'menu' | 'pause', string> = {
     recovery: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
     endurance: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
     capacity: 'M7 6h10v15H7zM10 3h4v3M10 11h4M10 16h4',
@@ -26,8 +26,7 @@ const icon: Record<Stat | 'menu' | 'pause' | 'heat', string> = {
     mateSight: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
     orbSpeed: 'M13 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 9h7M5 15h5',
     menu: 'M4 7h16M4 12h16M4 17h16',
-    pause: 'M8 5v14M16 5v14',
-    heat: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 0-3 0-5 0-8z'
+    pause: 'M8 5v14M16 5v14'
 };
 const trackName: Record<Track, string> = { you: 'You', partner: 'Your partner', orb: 'The orb' };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -58,13 +57,13 @@ try { devMode = localStorage.getItem('paddle-power-dev-mode') !== 'off'; } catch
 let promptDevice:'keyboard'|'pointer'|'touch'=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
 const paddleInput = new PaddleControls();
 let observedRound = 0;
-let live = load(), state = live, sandbox = false, director = false, paused = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
+let live = load(), state = live, sandbox = false, director = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
     x: number;
     y: number;
 }[] = [], seenReturns = 0;
 let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
 const tipsShown = new Set<string>();
-$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><div id="heat-gauge" class="heat-gauge" hidden><span class="flame">${svg(icon.heat)}</span><span class="meter"><i id="heat-fill"></i></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
+$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
 <section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Birth a new orb</button></div></section>
 <footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Birth a new orb</button></div><p id="workshop-note" class="sheet-note"></p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
 <section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
@@ -83,7 +82,7 @@ function setScreen(next: Screen) {
     else if (next === 'upgrades') ($('#training button:enabled') ?? $('#workshop-close')).focus();
 }
 function openMenu() { menuOrigin = screen === 'opening' ? 'opening' : 'playing'; persist(); setScreen('menu'); }
-function resume() { paused = false; setScreen(menuOrigin); }
+function resume() { setScreen(menuOrigin); }
 function rebaseRound() { observedRound = state.round; paddleInput.rebase(state.player.y); }
 /** By hand, upgrades wait for a rest. Once the paddle plays itself, they stay open beside the court. */
 const playsItself = () => !director && (state.synchronized || operator && state.levels.automation > 0);
@@ -187,12 +186,8 @@ function render() {
         $('#result-title').textContent = !r ? 'Ready.' : r.won ? 'Point to you.' : 'The orb slipped past.';
         $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
     }
-    $('#court-status').textContent = paused ? 'PAUSED' : sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
+    $('#court-status').textContent = sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
     $('#return-pay').textContent = !s.intro.completed ? '' : playsItself() ? (rate ? `${money(rate)} e / min` : '') : s.phase === 'rally' && s.roundIncome ? `+${money(s.roundIncome)} this volley` : '';
-    const you = attributes(s, false), heat = Math.min(1, s.player.heat / you.capacity);
-    $('#heat-gauge').hidden = !(s.story >= 2 || !s.intro.completed && s.intro.hits >= WARMTH_HIT) || pending;
-    $('#heat-gauge').dataset.level = s.player.locked ? 'locked' : heat > .85 ? 'hot' : heat > .5 ? 'warm' : 'cool';
-    $('#heat-fill').style.width = `${heat * 100}%`;
     $('#focus').hidden = s.story < 3;
     $('#focus-label').textContent = s.focusCooldown > 0 ? `${Math.ceil(s.focusCooldown)}s` : 'Cool';
     $('#focus').style.setProperty('--cd', String(Math.min(1, s.focusCooldown / 24)));
@@ -227,10 +222,10 @@ function render() {
     $('#career-time').textContent = `${clock(s.time)} · ${s.takeovers} courts linked · ${s.sharedReturns} shared returns`;
     html('#journal-entries', journal(s));
 }
-$('#play').onclick = () => { startRound(state); rebaseRound(); paused = false; setScreen('playing'); };
+$('#play').onclick = () => { startRound(state); rebaseRound(); setScreen('playing'); };
 $('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); restStop(); };
 $('#next-round').onclick = serve;
-$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; paused = false; speed = 1; trail = []; accumulator = 0; setScreen('opening'); render(); };
+$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; speed = 1; trail = []; accumulator = 0; setScreen('opening'); render(); };
 $('#menu-open').onclick = openMenu;
 $('#opening-menu').onclick = openMenu;
 $('#menu-close').onclick = resume;
@@ -336,8 +331,7 @@ window.addEventListener('keydown', e => {
  if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);learnMovement();if(!director)operator=false;}
 });
 window.addEventListener('keyup', e => paddleInput.keyUp(e.key));
-window.addEventListener('blur', () => { paddleInput.suspend(state.player.y); if (!sandbox && !(operator && state.levels.automation) && !state.synchronized)
-    paused = true; persist(); });
+window.addEventListener('blur', () => { paddleInput.suspend(state.player.y); persist(); });
 window.addEventListener('pagehide', persist);
 $('#reset').onclick = () => {
     if (!devMode) return;
@@ -350,7 +344,7 @@ $('#reset').onclick = () => {
     html('#lab-result', 'Choose a duration. A 24-hour run usually takes a few seconds.');
     html('#lab-checkpoints', '');
     live = createCampaign(); state = live; sandbox = false; director = false;
-    paused = false; operator = false; speed = 1; trail = []; seenReturns = 0;
+    operator = false; speed = 1; trail = []; seenReturns = 0;
     saveTime = 0; menuOrigin = 'opening'; rebaseRound(); persist(); setScreen('opening');
 };
 function watch(s: Campaign) {
@@ -359,7 +353,6 @@ function watch(s: Campaign) {
     sandbox = true;
     director = true;
     state = structuredClone(s);
-    paused = false;
     speed = 1;
     accumulator = 0;
     trail = [];
@@ -370,7 +363,7 @@ function watch(s: Campaign) {
 }
 $('#opening-back').onclick = () => $('#exit-sandbox').click();
 function leaveSandbox(next?: Screen) {
-    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; paused = false; trail = [];
+    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; trail = [];
     rebaseRound();
     if (next === 'menu') menuOrigin = state.phase === 'ready' ? 'opening' : 'playing';
     setScreen(next ?? (state.phase === 'ready' ? 'opening' : 'playing'));
@@ -432,7 +425,7 @@ function frame(now: number) {
     previous = now;
     const dt = Math.min(.1, elapsed), capital = state.capital;
     let rested = false;
-    if (!paused && screen === 'playing') {
+    if (screen === 'playing') {
         tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
         while (accumulator >= STEP) {
@@ -492,7 +485,7 @@ function frame(now: number) {
     else
         trail = [];
     if (screen === 'playing' || screen === 'signal' || screen === 'upgrades')
-        drawCourt(ctx, state, paused, trail, floats);
+        drawCourt(ctx, state, trail, floats);
     requestAnimationFrame(frame);
 }
 // The canvas fills the screen; the court fits between the HUD and the dock unless the layout floats them over its margins.
