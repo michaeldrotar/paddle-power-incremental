@@ -13,5 +13,6 @@ export function moveHeatedPaddle(p:Paddle,target:number,baseSpeed:number,dt:numb
  p.speed=p.locked?0:baseSpeed*(1+Math.min(1,p.heat/a.capacity)*.8)*boost;
  const before=p.y,destination=Math.max(20+height/2,Math.min(550-height/2,target));
  p.y+=Math.max(-p.speed*dt,Math.min(p.speed*dt,destination-p.y));
+ p.vy=dt>0?(p.y-before)/dt:0;
  updateHeat(p,Math.abs(p.y-before),dt,a);
 }

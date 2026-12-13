@@ -39,9 +39,9 @@ The mouse and touch are optional: deliberately move or press on the court to con
 
 The opening starts with a flicker of awareness, then something approaching through the dark. The first contact awakens movement at 7 pixels per second, and a brief gesture shows how to move until you do. Twelve successful contacts gradually build speed, light, and a distinct story, taking under three minutes of reliable returns in the director simulation. The opening is story alone: it banks no energy and keeps no score. Misses get varied narration and retry the same reachable task. Heat develops later as journeys grow. The full route of the ball becomes visible before the partner emerges.
 
-The same outgoing ball carries the opening into the first real rally. By hand it plays like Pong: where the orb meets your paddle sets its angle, and the partner aims its returns toward the far half of the court. Each of your returns banks a little energy and lasting growth in your paddle's speed and thermal efficiency. Sending the orb past the partner scores a point and pays a bonus that grows with the length of the volley. A miss scores for the partner and pays nothing. Everything already gathered stays. A stopped drive can still return a ball that reaches it, and serves grow quicker with shared experience.
+The same outgoing ball carries the opening into the first real rally. By hand it plays like Pong: where the orb meets your paddle sets its angle, within a small random spread, and moving at contact tilts the return and curves it the way you move. The partner aims its returns toward the far half of the court. Each of your returns banks a little energy and lasting growth in your paddle's speed and thermal efficiency. Sending the orb past the partner scores a point and pays a bonus that grows with the length of the volley. A miss scores for the partner and pays nothing. Everything already gathered stays. A stopped drive can still return a ball that reaches it, and serves grow quicker with shared experience.
 
-The story continues through finding each other, learning warmth, anticipating the light, and developing a sustainable rhythm. Tips appear once per session and fade on their own. The first point, won or lost, tells how the orb's light went out and that another can be born. From then on, every point played by hand ends at the upgrades: the court pauses on the discovered choices, with current and next numerical effects, until you choose **Birth a new orb**. Upgrades are grouped by what they change: **You**, **Your partner**, and **The orb**. **Cooling fins** and **Quicker orb** come first; further points and purchases reveal more. Keyboard focus stays usable after purchases.
+The story continues through finding each other, learning warmth, anticipating the light, and developing a sustainable rhythm. Tips appear once per session and fade on their own. The first point, won or lost, tells how the orb's light went out and that another can be born. From then on, every point played by hand ends at the upgrades: the court pauses on the discovered choices, with current and next numerical effects, until you choose **Birth a new orb**. Upgrades are grouped by what they change: **You**, **Your partner**, **The orb**, and **The court**. **Cooling fins** and **Quicker orb** come first; further points and purchases reveal more. Keyboard focus stays usable after purchases.
 
 ## Warmth and foresight
 
@@ -60,7 +60,21 @@ The partner obeys the same heat rules and grows only through what you buy for it
 
 **Landing guide** begins with a broad landing band. Six levels narrow uncertainty from ±90 px to the exact current path. **One-bounce forecast** costs 650 e and extends the guide through one wall reflection. **Two-bounce forecast** costs 4,800 e and extends it through two. Forecasts follow the same curved flight as the real ball.
 
-**Resonant returns** add a gentle curve and 8% return energy per level. Better foresight helps maintain those paths. **Cool / E** removes a quarter of the player's heat capacity and recharges over 24 active seconds.
+**Resonant returns** add 8% return energy per level and strengthen the curve; by hand the curve follows your paddle's motion. Better foresight helps maintain those paths. **Aim sight** draws the paths your return can take as the orb nears your paddle, and each level narrows its spread. **Cool / E** removes a quarter of the player's heat capacity and recharges over 24 active seconds.
+
+## Lights on the court
+
+**The court** upgrades place lights between the paddles. Each kind has its own colour and glyph, appears once at a time, and comes back somewhere new a few seconds after the orb passes through it. Every level makes a light stronger and return sooner. The first lights are offered a few points into play by hand, alongside **Aim sight**.
+
+- **Glimmer:** a burst of energy, bigger in long volleys. By hand it pays only when you sent the orb through it.
+- **Frost:** whoever sent the orb through it sheds heat at once.
+- **Gust:** the orb speeds up.
+- **Drift:** the orb slows down.
+- **Eddy:** the orb bends away from whoever must catch it.
+- **Mirror:** the orb turns back toward whoever sent it, at the same angle.
+- **Prism:** the orb splits. Extra orbs pay like a point if they get past the partner by hand, and fade when missed without ending the rally.
+
+Once the paddle plays itself, **Assistant's aim** lets it send returns straight through helpful lights whenever that path still lands within the partner's reach.
 
 ## Automation and expansion
 
@@ -89,7 +103,7 @@ npm run simulate -- 24 adaptive 21413
 
 Simulation accepts hours up to 168, an `adaptive`, `balanced`, or `greedy` buyer, and an integer seed. Reports and [summary.json](simulation-results/summary.json) are written to `simulation-results/`. Four 24-hour benchmark campaigns check gradual awakening, shared generation, varied partner rhythms, continued upgrades, and late court expansion. Director timings are not human playtest timings.
 
-Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles and point payouts by hand, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
+Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium

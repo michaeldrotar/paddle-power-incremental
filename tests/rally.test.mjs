@@ -7,8 +7,12 @@ const acknowledge=s=>{while(s.storySeen<s.story)acknowledgeStory(s);};
 test('camping a corner hands points to the partner',()=>{
  for(const corner of[20,550])for(const seed of[1,19,21413]){const s=createCampaign(seed);startRound(s);for(let i=0;i<90*60;i++){acknowledge(s);if(s.phase==='break')startRound(s);tick(s,STEP,s.returns===0?{director:true}:{target:corner});}assert.ok(s.enemyScore>s.playerScore);assert.equal(s.enemyScore,s.losses);}
 });
-test('by hand, where the orb meets your paddle sets its angle',()=>{
- for(const[offset,sign]of[[0,0],[30,1],[-30,-1]]){const s=createCampaign();startRound(s);s.ball={x:51,y:285+offset,vx:-300,vy:0,spin:0,noise:0};tick(s,STEP,{target:285});assert.ok(s.ball.vx>0);assert.equal(Math.sign(Math.round(s.ball.vy)),sign);}
+test('by hand, the hit spot aims the return, Aim sight narrows its spread, and paddle motion curves it',()=>{
+ const hit=(offset,{aim=0,target=285,seed=1}={})=>{const s=createCampaign(seed);s.levels.aim=aim;startRound(s);s.ball={x:51,y:285+offset,vx:-300,vy:0,spin:0,noise:0};tick(s,STEP,{target});assert.ok(s.ball.vx>0);return s.ball;};
+ for(const[offset,sign]of[[30,1],[-30,-1]])assert.equal(Math.sign(hit(offset).vy),sign);
+ const widest=aim=>Math.max(...[1,2,3,4,5,6,7,8].map(seed=>{const b=hit(0,{aim,seed});return Math.abs(b.vy/b.vx);}));
+ assert.ok(widest(0)>.05&&widest(0)<=.22);assert.ok(widest(5)<=.016);
+ assert.equal(hit(0).spin,0);assert.ok(hit(0,{target:400}).spin>0);assert.ok(hit(0,{target:170}).spin<0);
 });
 test('once shared, a partner offers nearby varied returns and holds the light near a resting paddle',()=>{
  for(const y of[60,285,510]){
@@ -31,7 +35,7 @@ test('by hand a point to you pays and a miss pays nothing; once shared, points p
 });
 test('bank forecasts require explicit upgrades; uncertainty narrows to exact landing',()=>{const s=createCampaign();s.levels.analysis=1;s.ball={x:900,y:300,vx:-400,vy:240,spin:0,noise:0};assert.equal(guide(s).landing,null);s.levels.bank1=1;assert.notEqual(guide(s).landing,null);s.ball.vy=480;assert.equal(guide(s).landing,null);s.levels.bank2=1;assert.notEqual(guide(s).landing,null);assert.ok(guideWidth(1)>guideWidth(4));assert.equal(guideWidth(6),0);assert.ok(cost(s,'bank2')>cost(s,'bank1')*5);});
 test('the exact guide agrees with actual curved flight and does not mutate its seed',()=>{const s=createCampaign();s.levels.analysis=6;s.levels.bank2=1;s.ball={x:600,y:260,vx:-420,vy:170,spin:80,noise:.3};const before=structuredClone(s),g=guide(s);const b={...s.ball};while(b.x>50.0001)advanceBall(b,Math.min(STEP,(50-b.x)/b.vx));assert.ok(Math.abs(g.landing-b.y)<.01);assert.deepEqual(s,before);});
-test('resonant returns curve your shots; director mode does not give the partner better sensing',()=>{{const s=createCampaign(18);startRound(s);s.levels.attack=4;s.ball={x:51,y:285,vx:-330,vy:0,spin:0,noise:0};tick(s,STEP,{director:true});assert.ok(Math.abs(s.ball.spin)>1);}const a=createCampaign(),b=createCampaign();for(const s of[a,b]){startRound(s);s.levels.attack=8;s.ball={x:600,y:200,vx:500,vy:40,spin:0,noise:1};}tick(a,STEP,{director:true});tick(b,STEP,{target:285});assert.deepEqual(a.enemy,b.enemy);});
+test('resonant returns strengthen the curve of a moving paddle; director mode does not give the partner better sensing',()=>{{const curve=attack=>{const s=createCampaign(18);startRound(s);s.levels.attack=attack;s.ball={x:51,y:285,vx:-330,vy:0,spin:0,noise:0};tick(s,STEP,{target:400});return s.ball.spin;};assert.ok(curve(4)>curve(0)&&curve(0)>0);}const a=createCampaign(),b=createCampaign();for(const s of[a,b]){startRound(s);s.levels.attack=8;s.ball={x:600,y:200,vx:500,vy:40,spin:0,noise:1};}tick(a,STEP,{director:true});tick(b,STEP,{target:285});assert.deepEqual(a.enemy,b.enemy);});
 test('save migration preserves capital and training while introducing heat and story safely',()=>{const old={...createCampaign(),version:3,capital:456,losses:6,levels:{drive:4,analysis:10,endurance:3,recovery:2}};const loaded=parseCampaign(JSON.stringify(old));assert.equal(loaded.version,4);assert.equal(loaded.capital,456);assert.equal(loaded.levels.drive,4);assert.equal(loaded.levels.analysis,6);assert.equal(loaded.player.heat,0);assert.ok(loaded.story>=3);assert.deepEqual(parseCampaign('{bad'),createFreshCampaign());});
 test('closing the owned circuit starts three balls and shared generation without PvP losses',()=>{const s=createCampaign();s.story=6;s.storySeen=6;s.takeovers=1;s.levels.automation=3;s.levels.recovery=12;s.levels.endurance=12;s.levels.capacity=6;s.capital=10000;assert.equal(buy(s,'sync'),true);acknowledge(s);startRound(s);const before=s.capital;for(let i=0;i<1200;i++)tick(s,STEP,{automation:true});assert.equal(s.echoes.length,2);assert.ok(s.capital>before);assert.ok(s.syncEnergy>0);assert.ok(s.control>0);assert.equal(s.losses,0);});
 test('takeovers retain training and spend actual capital',()=>{const s=createCampaign();s.capital=5000;s.levels.drive=4;assert.equal(takeover(s,'wall'),false);s.control=controlTarget(s);const before=s.capital,price=takeoverCost(s);assert.equal(takeover(s,'wall'),true);assert.equal(s.capital,before-price);assert.equal(s.levels.drive,4);});
@@ -39,6 +43,32 @@ test('rapid and watched simulation produce identical states, including story and
 test('early guide bands contain the truth without giving away the exact center',()=>{const s=createCampaign();s.levels.analysis=1;s.ball={x:600,y:285,vx:-400,vy:0,spin:0,noise:1};const exact=forecast(s.ball).landing,rough=guide(s);assert.notEqual(rough.landing,exact);assert.ok(Math.abs(rough.landing-exact)<=rough.width);s.levels.analysis=6;assert.equal(guide(s).landing,exact);});
 test('assistant training reduces unnecessary travel and adds thermal coasting',()=>{const a=createCampaign(),b=createCampaign();for(const s of[a,b]){s.story=6;s.storySeen=6;s.levels.analysis=6;s.levels.bank2=1;startRound(s);s.ball={x:500,y:300,vx:-400,vy:0,spin:0,noise:0};}a.levels.automation=1;b.levels.automation=2;tick(a,STEP,{automation:true});tick(b,STEP,{automation:true});assert.ok(a.player.heat>b.player.heat);const c=structuredClone(a),d=structuredClone(a);for(const s of[c,d]){s.player.y=100;s.player.heat=90;s.ball={x:500,y:300,vx:-400,vy:0,spin:0,noise:0};}c.levels.automation=4;d.levels.automation=5;tick(c,STEP,{automation:true});tick(d,STEP,{automation:true});assert.ok(d.player.heat<c.player.heat);});
 
-test('a new light arrives within reach, and serve speed grows with shared experience',()=>{
+test('a new light arrives within reach, and serve speed grows with shared experience up to the fastest an orb flies',()=>{
  for(const sharedReturns of[0,300]){const s=createCampaign(19);s.sharedReturns=sharedReturns;startRound(s);assert.ok(Math.abs(forecast(s.ball).landing-s.player.y)<20);assert.equal(Math.abs(s.ball.vx),sharedReturns===0?180:330);}
+ const fast=createCampaign(19);fast.levels.orbSpeed=80;startRound(fast);assert.equal(Math.abs(fast.ball.vx),2600);
+});
+
+test('bought lights appear on the court, and by hand only the ones you send the orb through pay',()=>{
+ const s=createCampaign();startRound(s);tick(s,STEP);assert.deepEqual(s.targets,[]);
+ s.levels.glimmer=1;for(let i=0;i<70;i++)tick(s,STEP);assert.equal(s.targets.length,1);assert.equal(s.targets[0].wait,0);
+ const through=vx=>{const t=structuredClone(s);t.targets[0]={...t.targets[0],x:500,y:300};t.ball={x:500-vx/60,y:300,vx,vy:0,spin:0,noise:0};const before=t.capital;tick(t,STEP);assert.ok(t.targets[0].wait>0);return t.capital-before;};
+ assert.ok(through(600)>0);assert.equal(through(-600),0);
+});
+test('each light changes the orb in its own way',()=>{
+ const through=(kind,setup=()=>{})=>{const s=createCampaign();startRound(s);s.levels[kind]=1;s.targets=[{kind,x:500,y:300,wait:0,hit:-99}];s.ball={x:490,y:300,vx:600,vy:0,spin:0,noise:0};setup(s);tick(s,STEP);return s;};
+ assert.ok(through('frost',s=>s.player.heat=80).player.heat<60);
+ assert.ok(through('gust').ball.vx>700);assert.ok(through('drift').ball.vx<500);
+ assert.ok(through('mirror').ball.vx<0);
+ assert.ok(through('eddy',s=>s.enemy.y=200).ball.spin>0);
+ const split=through('prism');assert.equal(split.echoes.length,1);assert.equal(split.echoes[0].spark,true);
+});
+test('a split-off orb by hand pays like a point past the partner, fades when missed, and never ends the rally',()=>{
+ const s=createCampaign();startRound(s);s.ball={x:500,y:285,vx:300,vy:0,spin:0,noise:0};s.enemy.y=500;s.player.y=500;
+ s.echoes=[{x:945,y:60,vx:600,vy:0,spin:0,noise:0,spark:true},{x:55,y:60,vx:-600,vy:0,spin:0,noise:0,spark:true}];
+ tick(s,STEP);assert.deepEqual(s.echoes,[]);assert.ok(s.capital>0);assert.equal(s.phase,'rally');assert.equal(s.wins+s.losses,0);
+});
+test('assistant’s aim sends a shared return through a light that still lands within the partner’s reach',()=>{
+ const s=createCampaign();s.levels.automation=1;s.levels.aimAssist=4;s.levels.glimmer=1;startRound(s);s.player.y=285;s.enemy.y=300;
+ s.targets=[{kind:'glimmer',x:500,y:300,wait:0,hit:-99}];s.ball={x:51,y:285,vx:-300,vy:0,spin:0,noise:0};
+ tick(s,STEP,{automation:true});assert.ok(Math.abs(s.ball.vy/s.ball.vx-15/450)<1e-9);assert.equal(s.ball.spin,0);
 });

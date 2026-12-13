@@ -1,10 +1,21 @@
 import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
-import { attributes, guide, storyBeats, clock, type Campaign } from './model.ts';
+import { attributes, guide, forecast, returnAim, storyBeats, clock, LIGHT_RADIUS, type Bonus, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
 const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
 /** k: CSS px per court unit. ox/oy: court offset in CSS px. rot: the court stands upright with your paddle at the bottom. */
 export interface View { rot: boolean; k: number; ox: number; oy: number; dpr: number; }
 export interface Float { x: number; y: number; text: string; life: number; }
+/** Each light has its own colour and glyph (24 px icon paths, shared with the upgrade cards). */
+export const lights: Record<Bonus, { color: string; glyph: string; label: string }> = {
+    glimmer: { color: '#c4f795', glyph: 'M13 3 6 13h5l-1 8 7-10h-5l1-8z', label: '' },
+    frost: { color: '#86d6ff', glyph: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9', label: 'COOLED' },
+    gust: { color: '#ffb15c', glyph: 'M3 8h11a3 3 0 1 0-3-3M3 12h16M3 16h11a3 3 0 1 1-3 3', label: 'FASTER' },
+    drift: { color: '#5fe0c0', glyph: 'M7 4h10M7 20h10M8 4l8 16M16 4 8 20', label: 'SLOWER' },
+    eddy: { color: '#b79cff', glyph: 'M4 19c0-8 5-13 15-13M15 2l4 4-4 4', label: 'CURVE' },
+    mirror: { color: '#eef0ff', glyph: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', label: 'BACK' },
+    prism: { color: '#ff8fd0', glyph: 'M3 12h8M11 12l9-7M11 12l9 7', label: 'SPLIT' }
+};
+const glyphs = new Map<Bonus, Path2D>();
 let view: View = { rot: false, k: 1, ox: 0, oy: 0, dpr: 1 };
 /** Size the bitmap to its box and fit the court between the top and bottom insets without distortion, upright when that makes it meaningfully larger. */
 export function fitCourt(canvas: HTMLCanvasElement, w: number, h: number, top = 0, bottom = 0) {
@@ -23,7 +34,7 @@ export const courtY = (px: number, py: number) => view.rot ? (px - view.ox) / vi
 export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
     x: number;
     y: number;
-}[], floats: Float[] = []) {
+}[], floats: Float[] = [], aiming = false) {
     const { rot, k, dpr } = view, px = k * dpr, blur = (n: number) => n * Math.min(1.6, px);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a1013';
@@ -80,6 +91,62 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
             ctx.stroke();
         }
     }
+    if (s.intro.completed) {
+        for (const t of s.targets) {
+            const { color, glyph } = lights[t.kind], age = s.time - t.hit;
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.strokeStyle = color;
+            if (t.wait === 0) {
+                const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, LIGHT_RADIUS * 1.8);
+                glow.addColorStop(0, color + '30');
+                glow.addColorStop(1, color + '00');
+                ctx.fillStyle = glow;
+                ctx.fillRect(-LIGHT_RADIUS * 2, -LIGHT_RADIUS * 2, LIGHT_RADIUS * 4, LIGHT_RADIUS * 4);
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = .75 + Math.sin(s.time * 3 + t.x) * .2;
+                ctx.beginPath();
+                ctx.arc(0, 0, LIGHT_RADIUS, 0, Math.PI * 2);
+                ctx.stroke();
+                // Glyphs stay upright on the turned phone court.
+                if (rot) ctx.rotate(Math.PI / 2);
+                ctx.scale(.85, .85);
+                ctx.translate(-12, -12);
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = ctx.lineJoin = 'round';
+                ctx.globalAlpha = 1;
+                if (!glyphs.has(t.kind)) glyphs.set(t.kind, new Path2D(glyph));
+                ctx.stroke(glyphs.get(t.kind)!);
+            }
+            else if (age < .6) {
+                ctx.globalAlpha = 1 - age / .6;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, LIGHT_RADIUS * (1 + age * 2.5), 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    }
+    // Aim sight: the paths your return can take from where the orb will meet your paddle.
+    if (aiming && s.levels.aim && s.phase === 'rally' && s.storySeen >= s.story && s.ball.vx < 0 && s.ball.x < 430) {
+        const arrival = forecast(s.ball, false).landing;
+        if (arrival !== null) {
+            const aim = returnAim(s, { ...s.ball, x: 50, y: arrival }, false);
+            ctx.globalAlpha = Math.min(1, (430 - s.ball.x) / 140);
+            ctx.lineWidth = 1.5;
+            for (const side of [-1, 0, 1]) {
+                const slope = aim.slope + side * aim.spread, vx = aim.speed / Math.sqrt(1 + slope * slope);
+                ctx.strokeStyle = side ? '#bdf3a338' : '#bdf3a380';
+                ctx.setLineDash(side ? [] : [4, 8]);
+                ctx.beginPath();
+                forecast({ x: 50, y: arrival, vx, vy: vx * slope, spin: aim.spin, noise: 0 }, true, 3).points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+        }
+    }
     const venting: [number, number][] = [];
     for (const enemy of [false, true]) {
         const visibility=enemy?introPartnerVisibility(s):1;
@@ -120,11 +187,11 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
             ctx.globalAlpha=visibility;
             const halo=(16+light*10)/k;
             const glow=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,halo);glow.addColorStop(0,'rgba(195,225,165,.13)');glow.addColorStop(1,'rgba(195,225,165,0)');ctx.fillStyle=glow;ctx.fillRect(b.x-halo,b.y-halo,halo*2,halo*2);
-            ctx.fillStyle = '#f0f8e9';
-            ctx.shadowColor = '#d8f4c2';
+            ctx.fillStyle = b.spark ? lights.prism.color : '#f0f8e9';
+            ctx.shadowColor = b.spark ? lights.prism.color : '#d8f4c2';
             ctx.shadowBlur = blur(learning ? 10 + light * 14 : 10);
             ctx.beginPath();
-            ctx.arc(b.x, b.y, radius, 0, Math.PI * 2);
+            ctx.arc(b.x, b.y, radius * (b.spark ? .75 : 1), 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
         }
@@ -140,6 +207,15 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
         const [sx, sy] = toScreen(x, y);
         ctx.fillText('VENTING', sx, sy);
     }
+    for (const t of s.targets) {
+        const age = s.time - t.hit, { color, label } = lights[t.kind];
+        if (!label || age > .9) continue;
+        const [sx, sy] = toScreen(t.x, t.y);
+        ctx.globalAlpha = 1 - age / .9;
+        ctx.fillStyle = color;
+        ctx.fillText(label, sx, sy - 8 - age * 26);
+    }
+    ctx.globalAlpha = 1;
     ctx.font = `700 ${Math.round(Math.max(12, Math.min(16, 24 * k)))}px ${MONO}`;
     for (const f of floats) {
         const [sx, sy] = toScreen(f.x, f.y);

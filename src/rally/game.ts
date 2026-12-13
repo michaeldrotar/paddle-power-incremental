@@ -3,7 +3,7 @@ import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlock
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
-import { drawCourt, journal, fitCourt, toScreen, courtY, upright, type Float } from './view.ts';
+import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
@@ -25,10 +25,13 @@ const icon: Record<Stat | 'menu' | 'pause', string> = {
     mateCooling: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
     mateSight: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
     orbSpeed: 'M13 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 9h7M5 15h5',
+    aim: 'M4 18 20 6M4 18l16-4M4 18l16 2',
+    aimAssist: 'M4 18 20 6M4 18l16-4M4 18l16 2M17 18h4M19 16v4',
+    glimmer: lights.glimmer.glyph, frost: lights.frost.glyph, gust: lights.gust.glyph, drift: lights.drift.glyph, eddy: lights.eddy.glyph, mirror: lights.mirror.glyph, prism: lights.prism.glyph,
     menu: 'M4 7h16M4 12h16M4 17h16',
     pause: 'M8 5v14M16 5v14'
 };
-const trackName: Record<Track, string> = { you: 'You', partner: 'Your partner', orb: 'The orb' };
+const trackName: Record<Track, string> = { you: 'You', partner: 'Your partner', orb: 'The orb', court: 'The court' };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function replay(el: HTMLElement, className: string) { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); }
 const markup = new Map<string, string>();
@@ -485,7 +488,7 @@ function frame(now: number) {
     else
         trail = [];
     if (screen === 'playing' || screen === 'signal' || screen === 'upgrades')
-        drawCourt(ctx, state, trail, floats);
+        drawCourt(ctx, state, trail, floats, !playsItself() && !director);
     requestAnimationFrame(frame);
 }
 // The canvas fills the screen; the court fits between the HUD and the dock unless the layout floats them over its margins.

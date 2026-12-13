@@ -54,10 +54,10 @@ export function directorDecisions(s: Campaign, policy: Policy) {
     const linking = s.story >= 6 && (!unlocked(s, 'sync') || s.levels.sync > 0);
     if (linking && s.control >= controlTarget(s) && s.capital >= takeoverCost(s))
         takeover(s, (['wall', 'trickster', 'marathon', 'press'] as Style[])[s.rival % 4]);
-    const weights: Record<Stat, number> = { recovery: 2, endurance: 2, capacity: 1, drive: .8, reach: 1, analysis: 1.4, bank1: .5, bank2: .35, attack: 1, income: .8, automation: 2.5, sync: 3, orbSpeed: .6, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0 };
+    const weights: Record<Stat, number> = { recovery: 2, endurance: 2, capacity: 1, drive: .8, reach: 1, analysis: 1.4, bank1: .5, bank2: .35, attack: 1, income: .8, automation: 2.5, sync: 3, orbSpeed: .6, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0, aim: .3, aimAssist: 0, glimmer: 1, frost: .6, gust: .4, drift: .2, eddy: .3, mirror: .5, prism: .8 };
     // A stronger partner only pays once the rally is shared.
     if (s.levels.automation)
-        Object.assign(weights, { mateDrive: 1.6, mateReach: 1, mateCooling: 1.6, mateSight: 1.2 });
+        Object.assign(weights, { mateDrive: 1.6, mateReach: 1, mateCooling: 1.6, mateSight: 1.2, aimAssist: 1.2 });
     if (policy === 'adaptive') {
         weights[s.enemyStyle === 'trickster' ? 'analysis' : s.enemyStyle === 'wall' ? 'attack' : 'endurance'] = 3;
     }
