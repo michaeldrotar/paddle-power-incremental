@@ -90,7 +90,7 @@ Careers save every three real seconds, on purchases, and on leaving. Reload reta
 
 **Dev mode on** is enabled by default and labeled on the title, court, and menu. Its toggle persists separately from career progress. **Simulator** runs rapid seeded campaigns and offers checkpoints watched at 1×, 10×, or 100×. The director chooses upgrades, reads trajectories exactly, manages heat, and links courts while obeying physical movement limits. Rapid and watched runs use identical fixed steps. Reports can be downloaded; career and sandbox saves stay isolated. Automatic narration acknowledgment means reported timings measure active play.
 
-**Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key. The separate [installation prototype](http://localhost:5171/?mode=installation) save is preserved.
+**Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key.
 
 ## Verify and measure
 
@@ -103,7 +103,7 @@ npm run simulate -- 24 adaptive 21413
 
 Simulation accepts hours up to 168, an `adaptive`, `balanced`, or `greedy` buyer, and an integer seed. Reports and [summary.json](simulation-results/summary.json) are written to `simulation-results/`. Four 24-hour benchmark campaigns check gradual awakening, shared generation, varied partner rhythms, continued upgrades, and late court expansion. Director timings are not human playtest timings.
 
-Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs that each score and end the volley only with the last, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, the schematic's wiring and blueprints, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
+Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs that each score and end the volley only with the last, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, the schematic's wiring and blueprints, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, and instant reset.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium

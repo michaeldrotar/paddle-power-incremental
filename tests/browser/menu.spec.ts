@@ -27,11 +27,10 @@ test('dev tools are explicit on a phone and the dev setting persists independent
 });
 
 test('quick reset from the director erases the career immediately and survives reload',async({page})=>{
- await career(page);await page.addInitScript(()=>localStorage.setItem('pong-takeover-v1','installation sentinel'));
+ await career(page);
  let dialogs=0;page.on('dialog',async dialog=>{dialogs++;await dialog.dismiss();});
  await page.goto('/');await page.locator('#play').click();await page.locator('#menu-open').click();await page.screenshot({path:'test-results/paddle-pause-desktop.png',fullPage:true});await page.locator('#lab-open').click();await page.locator('#watch-opening').click();await expect(page.locator('#sandbox-banner')).toBeVisible();
  await page.locator('#menu-open').click();await page.locator('#lab-open').click();await page.locator('#lab-hours').selectOption('48');await page.locator('#lab-run').click();await expect(page.locator('#lab-cancel')).toBeEnabled();await page.locator('#lab-close').click();await page.locator('#reset').click();await expect(page.locator('#opening')).toBeVisible();await expect(page.locator('#opening-back')).toBeHidden();expect(dialogs).toBe(0);await expect(page.locator('dialog')).toHaveCount(0);
  const fresh=await save(page);expect(fresh.capital).toBe(0);expect(fresh.purchases).toBe(0);expect(fresh.intro.hits).toBe(0);expect(fresh.phase).toBe('ready');await page.locator('#opening-menu').click();await page.locator('#lab-open').click();await expect(page.locator('#lab-checkpoints')).toBeEmpty();await expect(page.locator('#lab-run')).toBeEnabled();await expect(page.locator('#lab-cancel')).toBeDisabled();await expect(page.locator('#export-report')).toBeDisabled();await expect(page.locator('#lab-result')).toContainText('Choose a duration.');
- expect(await page.evaluate(()=>localStorage.getItem('pong-takeover-v1'))).toBe('installation sentinel');
  await page.reload();await expect(page.locator('#play')).toHaveText('Begin');await expect(page.locator('#opening-menu')).toContainText('Dev mode on');await page.locator('#play').click();await expect(page.locator('#sandbox-banner')).toBeHidden();
 });
