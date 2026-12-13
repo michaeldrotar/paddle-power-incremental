@@ -88,25 +88,22 @@ button.ability:hover:enabled{background:none;border:0}
 .ability.active .ability-icon{background:var(--lime);border-color:var(--lime);color:#14210f;box-shadow:0 0 20px #c4f79566}.ability.active .ability-label{color:#d8ecc9}
 .ability:disabled{opacity:1}.ability:disabled .ability-icon{color:#6d8467}
 #focus .ability-icon::after{content:"";position:absolute;inset:0;background:conic-gradient(#0a1013c4 calc(var(--cd,0)*360deg),transparent 0)}
-.improve{position:relative;display:flex;align-items:center;gap:10px;min-height:54px;margin-left:auto;padding:0 22px 0 16px;border:1px solid #4e6a43;border-radius:16px;background:#18271b;color:#dcefcd;font-size:15px;font-weight:600}
-.improve svg{font-size:20px;color:var(--lime)}
-button.improve:hover:enabled{background:#203424;border-color:var(--lime)}
-#upgrade-count{position:absolute;top:-8px;right:-8px;min-width:23px;height:23px;padding:0 6px;border-radius:12px;background:var(--lime);color:#14210f;font:700 12px/23px var(--mono);text-align:center;box-shadow:0 0 0 3px #0a1013;animation:pop .3s ease}
-#upgrade-count:empty{display:none}
-.improve:has(#upgrade-count:not(:empty)){border-color:#8cbf6c;animation:breathe 2.6s ease-in-out infinite}
 .pop{animation:pop .25s ease-out}
 @keyframes pop{0%{transform:scale(1.3)}100%{transform:none}}
-@keyframes breathe{0%,100%{box-shadow:0 0 0 #c4f79500}50%{box-shadow:0 0 22px #c4f79540}}
 @keyframes blink{50%{opacity:.3}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-/* Improve: a full screen shop. The rally waits behind it. */
-#workshop .screen-content{max-width:900px}
-#workshop .sheet-head{position:sticky;top:calc(-1*max(24px,env(safe-area-inset-top)));z-index:2;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;margin:0 -6px 10px;padding:12px 6px;background:#0a1013f0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#workshop-close.back{display:grid;place-items:center;width:46px;height:46px;min-width:0;padding:0;border:1px solid var(--edge);border-radius:14px;background:var(--panel);color:#d2e3c8;font-size:22px}
-.sheet-title small{font:10px var(--mono);letter-spacing:.2em;color:#8fa884}.sheet-title h2{font-size:24px;font-weight:450;letter-spacing:-.02em;margin:5px 0 0}
+/* Upgrades. By hand they wait for a rest and cover the paused court; once the paddle plays itself they stay open beside it. */
+.shop{position:relative;z-index:2;grid-column:1;grid-row:1/-1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px 24px;color:#dce8d6}
+.game[data-shop="rest"] .shop{background:#0a1013d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade-in .25s ease both}
+.shop-content{max-width:900px;margin:0 auto}
+#workshop .sheet-head{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;margin:0 0 4px;padding:20px 0 12px;background:linear-gradient(#0a1013 82%,#0a101300)}
+.sheet-title small{font:10px var(--mono);letter-spacing:.2em;color:#8fa884;text-transform:uppercase}.sheet-title h2{font-size:24px;font-weight:450;letter-spacing:-.02em;margin:5px 0 0}
 #workshop .wallet{padding:9px 14px;border:1px solid var(--edge);border-radius:999px;background:var(--panel)}#shop-capital{font:600 17px/1 var(--mono);color:#e8f3df}
+#workshop-close{min-height:46px;padding:0 24px;border:0;border-radius:999px;background:var(--lime);color:#13200f;font-size:15px;font-weight:600}
+#workshop-close:hover:enabled{background:#d6ffb0;border:0}
+.sheet-note{margin:0 0 18px;font-size:13px;line-height:1.6;color:#93a58b}.sheet-note:empty{display:none}
 #training{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 #training button{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:12px 14px;align-items:start;min-height:150px;padding:16px;text-align:left;border:1px solid #2c3d31;border-radius:18px;background:var(--panel);overflow:hidden;transition:border-color .15s,background .15s}
 #training button:hover:enabled{background:#16241b;border-color:#9abd87}
@@ -122,6 +119,15 @@ button.improve:hover:enabled{background:#203424;border-color:var(--lime)}
 #ownership{display:grid;gap:12px;margin-top:22px;padding:18px;border:1px solid var(--edge);border-radius:18px;background:var(--panel)}
 #ownership p{margin:0;font-size:12px;line-height:1.6;color:#95ad8a}#ownership .meter i{background:var(--lime)}#ownership button{width:100%;border-radius:14px}
 
+/* Docked: a narrow column of compact cards. The HUD already shows energy. */
+.game[data-shop="dock"]{grid-template-columns:minmax(0,1fr) clamp(290px,30vw,400px)}
+.game[data-shop="dock"] #workshop{grid-column:2;padding:0 14px 18px;border-left:1px solid var(--edge);background:#0c1411}
+.game[data-shop="dock"] #workshop .sheet-head{grid-template-columns:1fr;padding-top:16px;background:linear-gradient(#0c1411 82%,#0c141100)}
+.game[data-shop="dock"] #workshop .wallet,.game[data-shop="dock"] #workshop .stat-body p{display:none}
+.game[data-shop="dock"] #training{grid-template-columns:1fr;gap:8px}
+.game[data-shop="dock"] #training button{grid-template-columns:auto 1fr auto;grid-template-rows:auto;align-items:center;min-height:0;padding:12px;gap:12px}
+.game[data-shop="dock"] #workshop .stat-icon{grid-row:auto;width:36px;height:36px;border-radius:11px;font-size:18px}
+.game[data-shop="dock"] #workshop .price{grid-column:3}.game[data-shop="dock"] #workshop .stat-body b{font-size:14px}
 /* Pause is a full game state; its choices use the same paddle marker as Begin. */
 .game-prompt{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:168px;min-height:48px;padding:12px 25px;border:0;border-radius:0;background:transparent;color:#b7cbaa;box-shadow:none;font:400 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;transition:color 100ms ease;text-shadow:0 0 16px #b7d7a41a;touch-action:manipulation}
 .game-prompt::before{content:"";position:absolute;left:5px;top:50%;width:3px;height:12px;background:currentColor;opacity:.35;transform:translate(-4px,-50%);transition:transform 100ms ease,opacity 100ms ease}
@@ -163,19 +169,17 @@ html:not([data-input="keyboard"]) .menu-keyboard-hint,html:not([data-input="keyb
 .menu-entry[data-shortcut]::after{position:absolute;right:calc(100% + 8px);top:50%;margin:0;transform:translateY(-50%)}
 .ability[data-shortcut]::after{position:absolute;top:-4px;right:2px;margin:0;background:#0a1013}
 #training button[data-shortcut]::after{position:absolute;top:8px;left:8px;margin:0;background:#0a1013}
-.improve[data-shortcut]::after{margin-left:4px}
-#next-round[data-shortcut]::after{border-color:#13200f40;color:#3b5530}
+#next-round[data-shortcut]::after,#workshop-close[data-shortcut]::after{border-color:#13200f40;color:#3b5530}
 
 @media(max-width:600px){
  .hud{padding:10px 12px 6px;min-height:58px;gap:8px}
  #capital{font-size:20px}.score b{font-size:28px}.score>span{font-size:9px;letter-spacing:.12em}
  .dock{padding:8px 12px 12px;min-height:82px;gap:8px}
  .abilities{gap:4px}.ability{min-width:58px}.ability-icon{width:48px;height:48px;font-size:20px}
- .improve{padding:0 16px 0 13px;min-height:50px;font-size:14px}
  .intro-narration{left:13%;right:13%;top:43%;font-size:16px;line-height:1.8}
  .story{gap:16px;padding:20px 18px}.story h1{font-size:26px}.story p{font-size:14px}
  .point-message{min-width:210px;padding:18px 18px}
- #workshop .sheet-head{grid-template-columns:auto 1fr;gap:10px 12px}#workshop .wallet{grid-column:1/-1;justify-self:start}
+ #workshop .sheet-head{grid-template-columns:1fr auto;gap:10px 12px}#workshop .sheet-title{grid-column:1/-1}#workshop .wallet{justify-self:start}
  .sheet-title h2{font-size:20px}
  #training{grid-template-columns:1fr}#training button{min-height:0;padding:14px}
  #menu.pause-screen{padding:24px 24px max(24px,env(safe-area-inset-bottom))}
@@ -190,12 +194,19 @@ html:not([data-input="keyboard"]) .menu-keyboard-hint,html:not([data-input="keyb
  .dev-description{margin-bottom:8px}
  .pause-footer{padding-top:10px;gap:8px}
 }
+/* Portrait phones dock the upgrades below the court. */
+@media(max-width:700px) and (orientation:portrait){
+ .game[data-shop="dock"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto minmax(0,46%)}
+ .game[data-shop="dock"] .arena{grid-row:1/5}
+ .game[data-shop="dock"] #workshop{grid-column:1;grid-row:5;border:0;border-top:1px solid var(--edge)}
+}
 /* Short landscape screens: the HUD and dock float over the court's side margins. */
 @media(max-height:500px) and (orientation:landscape){
  .arena{--reserve:0}
+ /* Beside the docked upgrades the court is narrower, so it keeps clear of the HUD and dock. */
+ .game[data-shop="dock"]{grid-template-columns:minmax(0,1fr) 340px}.game[data-shop="dock"] .arena{--reserve:1}.game[data-shop="dock"] .abilities{flex-direction:row}
  .hud{min-height:0;padding:8px 12px}.dock{min-height:0;align-items:flex-end;padding:8px 12px}
  .abilities{flex-direction:column-reverse}.ability-icon{width:42px;height:42px;font-size:18px}.ability-label{display:none}.ability{min-width:0}
- .improve{min-height:46px;padding:0 13px}.improve>span:not(#upgrade-count){display:none}
  #capital{font-size:18px}.score b{font-size:24px}.heat-gauge .meter{width:70px}.tip{font-size:11px;padding:8px 12px}
  .story{gap:10px}.story h1{font-size:24px}.story p{font-size:13px;line-height:1.6}
 }

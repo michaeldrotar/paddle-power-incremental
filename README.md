@@ -22,9 +22,8 @@ The whole game works with a keyboard. Shortcut prompts appear when using it; poi
 | Enter | Begin or continue from the title; continue story; serve during a rest; activate a focused choice |
 | ↑ / ↓ or W / S | Move the paddle |
 | ← / → | Move the paddle on the upright phone court |
-| Esc | Pause, resume, or go back |
+| Esc | Pause, resume, or go back; serve from a rest |
 | Space | Pause during play; continue a story beat |
-| U | Open improvements |
 | 1–9, 0 | Buy the corresponding visible improvement |
 | E | Cool the paddle, once discovered |
 | A | Toggle the paddle assistant, once discovered |
@@ -34,15 +33,15 @@ The whole game works with a keyboard. Shortcut prompts appear when using it; poi
 | R / W / X / D in the simulator | Run / watch opening / cancel / download report |
 | B in a preview or director game | Return to the saved career |
 
-The mouse and touch are optional: deliberately move or press on the court to control the paddle, and click or tap any choice. On portrait screens the court stands upright with your paddle at the bottom, so dragging sideways moves it. Keyboard release holds position. A new rally preserves the selected control mode. Held movement keys take priority over pointer movement. Manual movement switches off the single-ball assistant.
+The mouse and touch are optional: deliberately move or press on the court to control the paddle, and click or tap any choice. On portrait screens the court stands upright with your paddle at the bottom, so dragging sideways moves it. Keyboard release holds position. A new rally preserves the selected control mode. Held movement keys take priority over pointer movement. Manual movement switches off the single-ball assistant; while it plays, only a press or drag on the court takes over.
 
 ## Awakening and the shared rally
 
-The opening starts with a flicker of awareness, then something approaching through the dark. The first contact awakens movement at 7 pixels per second, and a brief gesture shows how to move until you do. Eighteen successful contacts gradually build speed, light, and a distinct story, taking roughly five minutes of reliable returns in the director simulation. Misses retain all gathered energy, get varied narration, and retry the same reachable task. Heat develops later as journeys grow. The full route of the ball becomes visible before the partner emerges.
+The opening starts with a flicker of awareness, then something approaching through the dark. The first contact awakens movement at 7 pixels per second, and a brief gesture shows how to move until you do. Twelve successful contacts gradually build speed, light, and a distinct story, taking under three minutes of reliable returns in the director simulation. Each contact banks 1 e, enough for the first upgrade. Misses retain all gathered energy, get varied narration, and retry the same reachable task. Heat develops later as journeys grow. The full route of the ball becomes visible before the partner emerges.
 
 The same outgoing ball carries the opening into the shared rally. Both paddles offer nearby, varied returns. A hot partner receives gentler placements; a stopped drive can still return a ball that reaches it. Every contact generates banked energy and lasting growth in both paddles' speed and thermal efficiency. Missing on either side ends the current exchange without a score or bonus payout. Everything already gathered stays. The next ball arrives after three seconds, or press Enter to serve. New serves arrive within reach, and their speed grows with shared experience.
 
-The story continues through finding each other, learning warmth, anticipating the light, and developing a sustainable rhythm. Tips appear once per session and fade on their own. Early exchanges or a first miss reveal **Cooling fins**. Further returns and purchases reveal more choices. **Improve** pauses the court and shows discovered upgrades with current and next numerical effects. Keyboard focus stays usable after purchases.
+The story continues through finding each other, learning warmth, anticipating the light, and developing a sustainable rhythm. Tips appear once per session and fade on their own. Early exchanges or a first miss reveal **Cooling fins**. Further returns and purchases reveal more choices. While you play by hand, upgrades wait for a rest: when a rally ends and something is affordable, the court pauses on the discovered upgrades, with current and next numerical effects, until you serve. Keyboard focus stays usable after purchases.
 
 ## Warmth and foresight
 
@@ -62,7 +61,7 @@ The partner obeys the same heat rules and invests energy from returns into its o
 
 ## Automation and expansion
 
-The **Paddle assistant** follows the researched guide with the player's physical speed and heat limits. Further levels take shorter steps, recenter while cool, reduce unnecessary corrections, and coast automatically. Manual input takes over; **A** switches the assistant back on.
+The **Paddle assistant** follows the researched guide with the player's physical speed and heat limits, and takes over as soon as it is bought. Further levels take shorter steps, recenter while cool, reduce unnecessary corrections, and coast automatically. While the paddle plays itself, the upgrades stay open beside the court and the HUD shows energy per minute, so play becomes choosing what makes the rhythm more efficient. Manual input takes over and closes them; **A** switches the assistant back on.
 
 Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. Missed lights re-serve; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
 

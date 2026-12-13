@@ -1,4 +1,4 @@
-import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
+import { introLight,introBallVisibility,introPartnerVisibility,WARMTH_HIT } from './intro.ts';
 import { attributes, guide, storyBeats, clock, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
 const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
@@ -94,7 +94,7 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, paused: bo
         ctx.roundRect(x, p.y - a.height / 2, 12, a.height, 4);
         ctx.fill();
         ctx.shadowBlur = 0;
-        if (s.story >= 2||learning&&s.intro.hits>=9) {
+        if (s.story >= 2||learning&&s.intro.hits>=WARMTH_HIT) {
             ctx.fillStyle = '#ffffff16';
             ctx.fillRect(enemy ? 970 : 24, p.y - a.height / 2, 3, a.height);
             ctx.fillStyle = learning&&s.intro.hits===0?'#9aa895':heatColor(p.heat/a.capacity);

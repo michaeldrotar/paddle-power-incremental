@@ -7,7 +7,7 @@ mkdirSync('simulation-results',{recursive:true});
 const results=cases.map(([policy,seed])=>{
  const r=runSimulation({hours:24,policy,seed});
  const reveal=r.checkpoints.find(c=>c.label==='Partner revealed');
- assert.ok(reveal&&reveal.state.time>280&&reveal.state.time<600&&reveal.state.intro.hits===INTRO_RETURNS,'Awakening must unfold over several minutes of successful returns');
+ assert.ok(reveal&&reveal.state.time>120&&reveal.state.time<360&&reveal.state.intro.hits===INTRO_RETURNS,'Awakening must unfold over a few minutes of successful returns');
  assert.ok(Number.isFinite(r.state.capital)&&Number.isFinite(r.state.ball.vy));
  assert.ok(r.takeovers>=5,'Shared generation must keep connecting new courts across a full day');
  assert.ok(r.takeoverAt.some(t=>t>20*3600),'Court connections must continue in the last four hours');

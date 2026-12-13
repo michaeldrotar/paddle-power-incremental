@@ -2,12 +2,12 @@ import './game.css';
 import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, stats, attributes, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, type Campaign, type Stat, type Style, type Policy } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
-import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
+import { introLight,introNarrationOpacity,INTRO_RETURNS,WARMTH_HIT } from './intro.ts';
 import { drawCourt, journal, fitCourt, toScreen, courtY, upright, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
-const icon: Record<Stat | 'menu' | 'pause' | 'back' | 'improve' | 'heat', string> = {
+const icon: Record<Stat | 'menu' | 'pause' | 'heat', string> = {
     recovery: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7',
     endurance: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
     capacity: 'M7 6h10v15H7zM10 3h4v3M10 11h4M10 16h4',
@@ -22,8 +22,6 @@ const icon: Record<Stat | 'menu' | 'pause' | 'back' | 'improve' | 'heat', string
     sync: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
     menu: 'M4 7h16M4 12h16M4 17h16',
     pause: 'M8 5v14M16 5v14',
-    back: 'M15 5l-7 7 7 7',
-    improve: 'M12 20V9M7 14l5-5 5 5M5 4h14',
     heat: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 0-3 0-5 0-8z'
 };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -54,16 +52,15 @@ try { devMode = localStorage.getItem('paddle-power-dev-mode') !== 'off'; } catch
 let promptDevice:'keyboard'|'pointer'|'touch'=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
 const paddleInput = new PaddleControls();
 let observedRound = 0;
-let live = load(), state = live, sandbox = false, director = false, paused = false, operator = false, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
+let live = load(), state = live, sandbox = false, director = false, paused = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
     x: number;
     y: number;
 }[] = [], seenReturns = 0;
-let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownReturns = 0;
+let floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownReturns = 0, earnings: { t: number; e: number }[] = [], rate = 0;
 const tipsShown = new Set<string>();
 $('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div><div id="heat-gauge" class="heat-gauge" hidden><span class="flame">${svg(icon.heat)}</span><span class="meter"><i id="heat-fill"></i></span></div></div><div class="hud-center"><div class="score" aria-label="Shared rally returns"><b id="player-score">0</b><span>returns</span></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
 <section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Serve</button></div></section>
-<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div><button id="improve" class="improve" hidden>${svg(icon.improve)}<span>Improve</span><span id="upgrade-count"></span></button></footer></main>
-<section id="workshop" class="state-screen" data-screen="workshop" hidden><div class="sheet-head"><button id="workshop-close" class="back" aria-label="Return to court">${svg(icon.back)}</button><div class="sheet-title"><small id="workshop-signal">A LITTLE HELP</small><h2>Make the next return.</h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div></div><p class="sheet-note">Your rally waits here. Every return helps both of you grow. A miss keeps everything you gathered.</p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></section>
+<footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Serve</button></div><p id="workshop-note" class="sheet-note"></p><div id="training"></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
 <section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
@@ -82,6 +79,11 @@ function setScreen(next: Screen) {
 function openMenu() { menuOrigin = screen === 'opening' ? 'opening' : 'playing'; persist(); setScreen('menu'); }
 function resume() { paused = false; setScreen(menuOrigin); }
 function rebaseRound() { observedRound = state.round; paddleInput.rebase(state.player.y); }
+/** By hand, upgrades wait for a rest. Once the paddle plays itself, they stay open beside the court. */
+const playsItself = () => !director && (state.synchronized || operator && state.levels.automation > 0);
+const affordable = (s: Campaign, k: Stat) => unlocked(s, k) && s.levels[k] < cap(s, k) && s.capital >= cost(s, k);
+function restStop() { if (state.phase === 'break' && state.storySeen === state.story && !playsItself() && !director && (Object.keys(stats) as Stat[]).some(k => affordable(state, k))) setScreen('upgrades'); }
+function serve() { startRound(state); rebaseRound(); render(); canvas.focus(); }
 const money = (n: number) => Intl.NumberFormat('en', { notation: n >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: 0 }).format(n);
 let sound = false, audio: AudioContext | undefined, lastSound = 0;
 function persist() {
@@ -119,9 +121,19 @@ function render() {
         screen = 'signal';
     if (screen === 'signal' && !pending)
         screen = 'playing';
-    const visibleState: Record<string, Screen> = { 'opening': 'opening', 'menu': 'menu', 'workshop': 'upgrades', 'journal': 'journal', 'lab': 'lab' };
+    const visibleState: Record<string, Screen> = { 'opening': 'opening', 'menu': 'menu', 'journal': 'journal', 'lab': 'lab' };
     document.querySelectorAll<HTMLElement>('[data-screen]').forEach(el => { el.hidden = visibleState[el.dataset.screen!] !== screen; });
-    $('#game-screen').hidden = screen !== 'playing' && screen !== 'signal';
+    $('#game-screen').hidden = screen !== 'playing' && screen !== 'signal' && screen !== 'upgrades';
+    const shop = screen === 'upgrades' ? 'rest' : screen === 'playing' && playsItself() ? 'dock' : '';
+    $('#game-screen').dataset.shop = shop;
+    $('#workshop').hidden = !shop;
+    $('#workshop-close').hidden = shop !== 'rest';
+    if (shop) {
+        const r = s.lastResult, rest = shop === 'rest';
+        $('#workshop-signal').textContent = rest ? (r ? `${r.returns} returns · ${money(s.roundIncome)} e gathered` : '') : 'The paddle plays itself';
+        $('#workshop-title').textContent = rest ? 'The rhythm rests.' : 'Tune the rhythm.';
+        $('#workshop-note').textContent = rest ? r?.reason ?? '' : '';
+    }
     $('#game-screen').classList.toggle('learning', !s.intro.completed);
     const light=introLight(s);
     const presence=s.intro.completed&&s.intro.hits<INTRO_RETURNS?1:s.intro.handoff;
@@ -148,9 +160,8 @@ function render() {
     shownReturns = s.returns;
     $('#capital').innerHTML = `${money(s.capital)}<small>e</small>`;
     $('#shop-capital').textContent = money(s.capital);
-    // The energy readout appears with the first touch of light; improvements arrive with the story.
+    // The energy readout appears with the first touch of light.
     $('#progress-bar').hidden = !s.intro.hits && !s.intro.completed || pending;
-    $('#improve').hidden = s.story === 0 || pending;
     $('#story-overlay').hidden = !pending;
     $('#result-overlay').hidden = s.phase !== 'break' || pending;
     if (pending) {
@@ -165,9 +176,9 @@ function render() {
         $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
     }
     $('#court-status').textContent = paused ? 'PAUSED' : sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
-    $('#return-pay').textContent = s.phase === 'rally' && s.intro.completed && s.roundIncome ? `+${money(s.roundIncome)} this volley` : '';
+    $('#return-pay').textContent = !s.intro.completed ? '' : playsItself() ? (rate ? `${money(rate)} e / min` : '') : s.phase === 'rally' && s.roundIncome ? `+${money(s.roundIncome)} this volley` : '';
     const you = attributes(s, false), heat = Math.min(1, s.player.heat / you.capacity);
-    $('#heat-gauge').hidden = !(s.story >= 2 || !s.intro.completed && s.intro.hits >= 9) || pending;
+    $('#heat-gauge').hidden = !(s.story >= 2 || !s.intro.completed && s.intro.hits >= WARMTH_HIT) || pending;
     $('#heat-gauge').dataset.level = s.player.locked ? 'locked' : heat > .85 ? 'hot' : heat > .5 ? 'warm' : 'cool';
     $('#heat-fill').style.width = `${heat * 100}%`;
     $('#focus').hidden = s.story < 3;
@@ -181,11 +192,8 @@ function render() {
     $('#generator-label').textContent = s.synchronized ? 'Circuit running' : 'Close circuit';
     $('#generator').classList.toggle('active', s.synchronized);
     const available = (Object.keys(stats) as Stat[]).filter(k => unlocked(s, k));
-    const ready = (k: Stat) => s.capital >= cost(s, k) && s.levels[k] < cap(s, k);
-    const count = available.filter(ready).length;
-    $('#upgrade-count').textContent = count ? String(count) : '';
     html('#training', available.map((k,i) => `<button data-stat="${k}" ${i<10?`data-shortcut="${(i+1)%10}" aria-keyshortcuts="${(i+1)%10}"`:''} ${s.capital < cost(s, k) || s.levels[k] >= cap(s, k) ? 'disabled' : ''}><span class="stat-icon">${svg(icon[k])}</span><span class="stat-body"><b>${stats[k].name}<small>${s.levels[k] ? 'Level ' + s.levels[k] : ''}</small></b><p>${stats[k].description}</p>${upgradeEffect(s, k) === stats[k].description ? '' : `<em>${upgradeEffect(s, k)}</em>`}</span><strong class="price">${s.levels[k] >= cap(s, k) ? '✓' : money(cost(s, k)) + ' e'}</strong><span class="fill"></span></button>`).join(''));
-    for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', ready(k)); b.classList.toggle('maxed', s.levels[k] >= cap(s, k)); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
+    for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', affordable(s, k)); b.classList.toggle('maxed', s.levels[k] >= cap(s, k)); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
     $('#ownership').hidden = s.story < 6;
     $('#acquire-open').textContent = 'Link another court';
     $('#control-label').textContent = `${s.control.toFixed(1)} / ${controlTarget(s)} connection · ${money(takeoverCost(s))} e to link a court`;
@@ -208,8 +216,8 @@ function render() {
     html('#journal-entries', journal(s));
 }
 $('#play').onclick = () => { startRound(state); rebaseRound(); paused = false; setScreen('playing'); };
-$('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); };
-$('#next-round').onclick = () => { startRound(state); rebaseRound(); render(); canvas.focus(); };
+$('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); restStop(); };
+$('#next-round').onclick = serve;
 $('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; paused = false; speed = 1; trail = []; accumulator = 0; setScreen('opening'); render(); };
 $('#menu-open').onclick = openMenu;
 $('#opening-menu').onclick = openMenu;
@@ -223,8 +231,7 @@ $('#dev-toggle').onclick = () => {
     try { localStorage.setItem('paddle-power-dev-mode', devMode ? 'on' : 'off'); } catch {}
     render();
 };
-$('#improve').onclick = () => setScreen('upgrades');
-$('#workshop-close').onclick = () => setScreen('playing');
+$('#workshop-close').onclick = () => { setScreen('playing'); serve(); };
 $('#journal-open').onclick = () => setScreen('journal');
 $('#journal-close').onclick = () => setScreen('menu');
 $('#audio').onclick = () => {
@@ -239,7 +246,10 @@ $('#operator').onclick = () => { operator = !operator; render(); canvas.focus();
 $('#generator').onclick = () => { state.synchronized = !state.synchronized; startRound(state); persist(); render(); };
 $('#training').onclick = e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stat]');
-    if (b && buy(state, b.dataset.stat as Stat)) {
+    const k = b?.dataset.stat as Stat;
+    if (b && buy(state, k)) {
+        // The first assistant takes over at once: the next rally plays itself.
+        if (k === 'automation' && state.levels.automation === 1) operator = true;
         beep(660);
         persist();
         if (state.storySeen < state.story)
@@ -258,13 +268,14 @@ function pointerInput(e: PointerEvent, pressed = false) { if (screen !== 'playin
     return; const rect = canvas.getBoundingClientRect(); const y = courtY(e.clientX - rect.left, e.clientY - rect.top); if (paddleInput.pointer(y, e.movementX, e.movementY, pressed)){operator = false;inputDevice(e.pointerType==='touch'?'touch':'pointer');learnMovement();} }
 /** Movement only counts as learned once the paddle is awake enough to move. */
 function learnMovement() { if (state.intro.hits > 0 || state.intro.completed) taught = true; }
-canvas.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons)
+// Once the paddle plays itself, only a press or drag takes over, so the mouse can reach the upgrades.
+canvas.onpointermove = e => { if (e.pointerType === 'mouse' && !playsItself() || e.buttons)
     pointerInput(e); };
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); pointerInput(e, true); canvas.focus(); };
 type Shortcut={key:string;selector:string;label?:string};
 const shortcuts:Partial<Record<Screen,Shortcut[]>>={
  opening:[{key:'enter',selector:'#play'},{key:'escape',selector:'#opening-menu'},{key:'b',selector:'#opening-back'}],
- playing:[{key:'escape',selector:'#menu-open',label:'Esc'},{key:' ',selector:'#menu-open',label:'Esc'}, {key:'u',selector:'#improve'}, {key:'e',selector:'#focus'}, {key:'a',selector:'#operator'}, {key:'c',selector:'#generator'}, {key:'enter',selector:'#next-round'}, {key:'b',selector:'#exit-sandbox'}],
+ playing:[{key:'escape',selector:'#menu-open',label:'Esc'},{key:' ',selector:'#menu-open',label:'Esc'}, {key:'e',selector:'#focus'}, {key:'a',selector:'#operator'}, {key:'c',selector:'#generator'}, {key:'enter',selector:'#next-round'}, {key:'b',selector:'#exit-sandbox'}],
  menu:[{key:'escape',selector:'#menu-close'}, {key:'s',selector:'#audio'}, {key:'j',selector:'#journal-open'}, {key:'o',selector:'#story-preview'}, {key:'d',selector:'#dev-toggle'}, {key:'l',selector:'#lab-open'}],
  upgrades:[{key:'escape',selector:'#workshop-close'}, {key:'c',selector:'#acquire-open'}],
  journal:[{key:'escape',selector:'#journal-close'}],lab:[{key:'escape',selector:'#lab-close'},{key:'r',selector:'#lab-run'},{key:'w',selector:'#watch-opening'},{key:'x',selector:'#lab-cancel'},{key:'d',selector:'#export-report'}]
@@ -306,7 +317,7 @@ window.addEventListener('keydown', e => {
  const nativeConfirm=screen!=='playing'&&(k==='enter'||k===' ')&&(e.target as HTMLElement).matches('button,a');
  if(!nativeConfirm){
   const action=shortcuts[screen]?.find(a=>a.key===k);
-  const el=action?$(action.selector):screen==='upgrades'?document.querySelector<HTMLElement>(`#training [data-shortcut="${CSS.escape(k)}"]`):null;
+  const el=action?$(action.selector):screen==='upgrades'||screen==='playing'&&playsItself()?document.querySelector<HTMLElement>(`#training [data-shortcut="${CSS.escape(k)}"]`):null;
   if(usable(el)){e.preventDefault();if(!e.repeat){el.focus({preventScroll:true});el.click();}return;}
  }
  if(screen!=='playing')return;
@@ -408,6 +419,7 @@ function frame(now: number) {
     const elapsed = Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000 || 0);
     previous = now;
     const dt = Math.min(.1, elapsed), capital = state.capital;
+    let rested = false;
     if (!paused && screen === 'playing') {
         tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
@@ -417,7 +429,9 @@ function frame(now: number) {
             else {
                 if (observedRound !== state.round)
                     rebaseRound();
+                const before = state.phase;
                 tick(state, STEP, { target: paddleInput.target(state.player.y, STEP), automation: operator });
+                rested ||= before === 'rally' && state.phase === 'break';
                 if (observedRound !== state.round)
                     rebaseRound();
                 if (state.storySeen < state.story) {
@@ -427,6 +441,11 @@ function frame(now: number) {
             }
             accumulator -= STEP;
         }
+        if (rested) restStop();
+        // Energy per minute over the last half minute of play, for judging upgrades once the paddle plays itself.
+        const mark = earnings.at(-1);
+        if (!mark || state.time < mark.t) { earnings = [{ t: state.time, e: state.earned }]; rate = 0; }
+        else if (state.time - mark.t >= 2) { earnings.push({ t: state.time, e: state.earned }); if (earnings.length > 16) earnings.shift(); rate = (state.earned - earnings[0].e) / (state.time - earnings[0].t) * 60; }
         if (state.returns !== seenReturns) {
             seenReturns = state.returns;
             beep(state.ball.vx > 0 ? 360 : 240);
@@ -460,7 +479,7 @@ function frame(now: number) {
     }
     else
         trail = [];
-    if (screen === 'playing' || screen === 'signal')
+    if (screen === 'playing' || screen === 'signal' || screen === 'upgrades')
         drawCourt(ctx, state, paused, trail, floats);
     requestAnimationFrame(frame);
 }
