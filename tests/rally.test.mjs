@@ -61,12 +61,16 @@ test('each light changes the orb in its own way',()=>{
  assert.ok(through('gust').ball.vx>700);assert.ok(through('drift').ball.vx<500);
  assert.ok(through('mirror').ball.vx<0);
  assert.ok(through('eddy',s=>s.enemy.y=200).ball.spin>0);
- const split=through('prism');assert.equal(split.echoes.length,1);assert.equal(split.echoes[0].spark,true);
+ const split=through('prism');assert.equal(split.echoes.length,1);assert.equal(split.echoes[0].vx,split.ball.vx);
 });
-test('a split-off orb by hand pays like a point past the partner, fades when missed, and never ends the rally',()=>{
- const s=createCampaign();startRound(s);s.ball={x:500,y:285,vx:300,vy:0,spin:0,noise:0};s.enemy.y=500;s.player.y=500;
- s.echoes=[{x:945,y:60,vx:600,vy:0,spin:0,noise:0,spark:true},{x:55,y:60,vx:-600,vy:0,spin:0,noise:0,spark:true}];
- tick(s,STEP);assert.deepEqual(s.echoes,[]);assert.ok(s.capital>0);assert.equal(s.phase,'rally');assert.equal(s.wins+s.losses,0);
+test('split orbs play the same: each scores its own point and slips away, and the volley ends with the last one',()=>{
+ const s=createCampaign();startRound(s);s.enemy.y=500;s.player.y=500;
+ s.ball={x:945,y:60,vx:600,vy:0,spin:0,noise:0};s.echoes=[{x:55,y:60,vx:-600,vy:0,spin:0,noise:0},{x:500,y:285,vx:300,vy:0,spin:0,noise:0}];
+ tick(s,STEP);assert.equal(s.phase,'rally');assert.equal(s.wins,1);assert.equal(s.losses,1);assert.ok(s.capital>0);assert.equal(s.slips.length,2);assert.ok(s.ball.x>500&&s.ball.x<510);assert.deepEqual(s.echoes,[]);
+ Object.assign(s.ball,{x:945,y:60,vx:600,vy:0});tick(s,STEP);assert.equal(s.phase,'break');assert.equal(s.wins,2);
+ // The closed circuit lets extra orbs slip away but keeps its three in play.
+ const c=createCampaign();c.synchronized=true;startRound(c);c.player.y=c.enemy.y=500;c.echoes.push({x:945,y:60,vx:600,vy:0,spin:0,noise:0});
+ tick(c,STEP);assert.equal(c.echoes.length,2);Object.assign(c.echoes[0],{x:945,y:60,vx:600,vy:0});tick(c,STEP);assert.equal(c.echoes.length,2);assert.equal(c.slips.length,1);assert.equal(c.phase,'rally');
 });
 test('assistant’s aim sends a shared return through a light that still lands within the partner’s reach',()=>{
  const s=createCampaign();s.levels.automation=1;s.levels.aimAssist=4;s.levels.glimmer=1;startRound(s);s.player.y=285;s.enemy.y=300;

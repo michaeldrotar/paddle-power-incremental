@@ -1,5 +1,5 @@
 import { introLight,introBallVisibility,introPartnerVisibility } from './intro.ts';
-import { attributes, guide, forecast, fold, returnAim, storyBeats, clock, LIGHT_RADIUS, type Bonus, type Campaign } from './model.ts';
+import { attributes, guide, forecast, nextIncoming, returnAim, storyBeats, clock, LIGHT_RADIUS, SLIP, type Bonus, type Campaign } from './model.ts';
 const heatColor = (fraction: number) => fraction > .85 ? '#ff795f' : fraction > .5 ? '#f5c676' : '#d8e6d4';
 const W = 1000, H = 570, MONO = 'ui-monospace,SFMono-Regular,Menlo,monospace';
 /** k: CSS px per court unit. ox/oy: court offset in CSS px. rot: the court stands upright with your paddle at the bottom. */
@@ -17,7 +17,6 @@ export const lights: Record<Bonus, { color: string; glyph: string; label: string
 };
 const glyphs = new Map<Bonus, Path2D>();
 /** Seconds a missed orb keeps flying past the paddle, fading, before the point settles. */
-export const SLIP = .8;
 let view: View = { rot: false, k: 1, ox: 0, oy: 0, dpr: 1 };
 /** Size the bitmap to its box and fit the court between the top and bottom insets without distortion, upright when that makes it meaningfully larger. */
 export function fitCourt(canvas: HTMLCanvasElement, w: number, h: number, top = 0, bottom = 0) {
@@ -33,10 +32,10 @@ export const toScreen = (x: number, y: number): [number, number] => view.rot ? [
 export const upright = () => view.rot;
 /** Court height under a CSS px point within the canvas. */
 export const courtY = (px: number, py: number) => view.rot ? (px - view.ox) / view.k : (py - view.oy) / view.k;
-export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
+export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trails: {
     x: number;
     y: number;
-}[], floats: Float[] = [], aiming = false) {
+}[][], floats: Float[] = [], aiming = false) {
     const { rot, k, dpr } = view, px = k * dpr, blur = (n: number) => n * Math.min(1.6, px);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a1013';
@@ -131,11 +130,12 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
         }
     }
     // Aim sight: the paths your return can take from where the orb will meet your paddle.
-    if (aiming && s.levels.aim && s.phase === 'rally' && s.storySeen >= s.story && s.ball.vx < 0 && s.ball.x < 430) {
-        const arrival = forecast(s.ball, false).landing;
+    const coming = nextIncoming(s, false);
+    if (aiming && s.levels.aim && s.phase === 'rally' && s.storySeen >= s.story && coming && coming.x < 430) {
+        const arrival = forecast(coming, false).landing;
         if (arrival !== null) {
-            const aim = returnAim(s, { ...s.ball, x: 50, y: arrival }, false);
-            ctx.globalAlpha = Math.min(1, (430 - s.ball.x) / 140);
+            const aim = returnAim(s, { ...coming, x: 50, y: arrival }, false);
+            ctx.globalAlpha = Math.min(1, (430 - coming.x) / 140);
             ctx.lineWidth = 1.5;
             for (const side of [-1, 0, 1]) {
                 const slope = aim.slope + side * aim.spread, vx = aim.speed / Math.sqrt(1 + slope * slope);
@@ -173,15 +173,16 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
         ctx.strokeStyle = '#d9f8be';
         ctx.lineWidth = radius * .6;
         ctx.lineCap = 'round';
-        for (let i = 1; i < trail.length; i++) {
-            if (Math.abs(trail[i].x - trail[i - 1].x) > 170)
-                continue;
-            ctx.globalAlpha=i/trail.length*.25*introBallVisibility(s,trail[i].x);
-            ctx.beginPath();
-            ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
-            ctx.lineTo(trail[i].x, trail[i].y);
-            ctx.stroke();
-        }
+        for (const trail of trails)
+            for (let i = 1; i < trail.length; i++) {
+                if (Math.abs(trail[i].x - trail[i - 1].x) > 170)
+                    continue;
+                ctx.globalAlpha=i/trail.length*.25*introBallVisibility(s,trail[i].x);
+                ctx.beginPath();
+                ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+                ctx.lineTo(trail[i].x, trail[i].y);
+                ctx.stroke();
+            }
         ctx.globalAlpha = 1;
         for (const b of [s.ball, ...s.echoes]) {
             const visibility=introBallVisibility(s,b.x);
@@ -189,22 +190,21 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trail: {
             ctx.globalAlpha=visibility;
             const halo=(16+light*10)/k;
             const glow=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,halo);glow.addColorStop(0,'rgba(195,225,165,.13)');glow.addColorStop(1,'rgba(195,225,165,0)');ctx.fillStyle=glow;ctx.fillRect(b.x-halo,b.y-halo,halo*2,halo*2);
-            ctx.fillStyle = b.spark ? lights.prism.color : '#f0f8e9';
-            ctx.shadowColor = b.spark ? lights.prism.color : '#d8f4c2';
+            ctx.fillStyle = '#f0f8e9';
+            ctx.shadowColor = '#d8f4c2';
             ctx.shadowBlur = blur(learning ? 10 + light * 14 : 10);
             ctx.beginPath();
-            ctx.arc(b.x, b.y, radius * (b.spark ? .75 : 1), 0, Math.PI * 2);
+            ctx.arc(b.x, b.y, radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
         }
     }
     // A point: the orb slips past the paddle and fades out.
-    const slipped = 3 - s.breakTime;
-    if (s.phase === 'break' && s.lastResult && slipped < SLIP && (s.ball.x <= 50 || s.ball.x >= 950)) {
-        ctx.globalAlpha = 1 - slipped / SLIP;
-        ctx.fillStyle = '#f0f8e9';
+    ctx.fillStyle = '#f0f8e9';
+    for (const b of s.slips) {
+        ctx.globalAlpha = 1 - b.age / SLIP;
         ctx.beginPath();
-        ctx.arc(s.ball.x + s.ball.vx * slipped, fold(s.ball.y + s.ball.vy * slipped), radius, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, radius, 0, Math.PI * 2);
         ctx.fill();
     }
     ctx.globalAlpha=1;

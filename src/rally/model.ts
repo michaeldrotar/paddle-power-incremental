@@ -31,9 +31,9 @@ export interface Ball {
     vy: number;
     spin: number;
     noise: number;
-    /** Split off by a prism: it can score or fade but never ends the point. */
-    spark?: boolean;
 }
+/** How long an orb that got past a paddle keeps flying before it fades out. */
+export const SLIP = .8;
 export interface Target {
     kind: Bonus;
     x: number;
@@ -79,6 +79,8 @@ export interface Campaign {
     enemy: Paddle;
     ball: Ball;
     echoes: Ball[];
+    /** Orbs that got past a paddle, flying on as they fade. */
+    slips: (Ball & { age: number })[];
     targets: Target[];
     phase: 'ready' | 'rally' | 'break';
     breakTime: number;
@@ -142,7 +144,7 @@ export const stats: Record<Stat, {
     drift: { name: 'Drift', base: 30, description: 'The orb slows down, buying time to reach it.', opens: 3, parent: 'glimmer', track: 'court' },
     eddy: { name: 'Eddy', base: 45, description: 'The orb bends away from whoever must catch it, still heading the same way.', opens: 4, parent: 'gust', track: 'court' },
     mirror: { name: 'Mirror', base: 60, description: 'The orb turns back toward whoever sent it, at the same angle.', opens: 4, parent: 'drift', track: 'court' },
-    prism: { name: 'Prism', base: 120, description: 'The orb splits as it passes. The extra light can score or fade, but never costs a point.', opens: 4, parent: 'gust', track: 'court' }
+    prism: { name: 'Prism', base: 120, description: 'The orb splits as it passes. Every orb plays the same: it sets off lights, can split again and scores its own point. The volley lasts until the last one gets past.', opens: 4, parent: 'gust', track: 'court' }
 };
 export const styles: Record<Style, {
     name: string;
@@ -171,7 +173,7 @@ export const storyBeats: ({ title: string; text: string } | null)[] = [
 ];
 export const blankLevels = (): Record<Stat, number> => ({ drive: 0, reach: 0, endurance: 0, recovery: 0, capacity: 0, attack: 0, analysis: 0, bank1: 0, bank2: 0, income: 0, automation: 0, sync: 0, mateDrive: 0, mateReach: 0, mateCooling: 0, mateSight: 0, orbSpeed: 0, aim: 0, aimAssist: 0, glimmer: 0, frost: 0, gust: 0, drift: 0, eddy: 0, mirror: 0, prism: 0 });
 const paddle = (): Paddle => ({ y: 285, heat: 0, speed: 0, locked: false, lockTime: 0, rest: 0, trips: 0, coasting: false, vy: 0 });
-export function createCampaign(seed = 21413): Campaign { return { version: 4, intro: createIntro(), seed: seed >>> 0 || 1, time: 0, capital: 0, earned: 0, spent: 0, levels: blankLevels(), stance: 'patient', rig: 'flywheel', charter: 'flywheel', contract: 'standard', rival: 0, control: 0, playerScore: 0, enemyScore: 0, returns: 0, roundTime: 0, roundIncome: 0, player: paddle(), enemy: paddle(), ball: { x: 500, y: 285, vx: -330, vy: 135, spin: 0, noise: 0 }, echoes: [], targets: [], phase: 'ready', breakTime: 0, round: 0, enemyStyle: 'press', wins: 0, losses: 0, bestRally: 0, longestRound: 0, pointsThisRival: 0, takeovers: 0, purchases: 0, focus: 0, focusCooldown: 0, focusCount: 0, takeoverAt: [], strategyCounts: { press: 0, wall: 0, trickster: 0, marathon: 0 }, history: [], lastResult: null, winWindow: [], unlocks: [], story: 0, storySeen: 0, lastEnemyLanding: 285, lastPlayerLanding: 285, synchronized: false, syncEnergy: 0, sharedReturns: 0 }; }
+export function createCampaign(seed = 21413): Campaign { return { version: 4, intro: createIntro(), seed: seed >>> 0 || 1, time: 0, capital: 0, earned: 0, spent: 0, levels: blankLevels(), stance: 'patient', rig: 'flywheel', charter: 'flywheel', contract: 'standard', rival: 0, control: 0, playerScore: 0, enemyScore: 0, returns: 0, roundTime: 0, roundIncome: 0, player: paddle(), enemy: paddle(), ball: { x: 500, y: 285, vx: -330, vy: 135, spin: 0, noise: 0 }, echoes: [], slips: [], targets: [], phase: 'ready', breakTime: 0, round: 0, enemyStyle: 'press', wins: 0, losses: 0, bestRally: 0, longestRound: 0, pointsThisRival: 0, takeovers: 0, purchases: 0, focus: 0, focusCooldown: 0, focusCount: 0, takeoverAt: [], strategyCounts: { press: 0, wall: 0, trickster: 0, marathon: 0 }, history: [], lastResult: null, winWindow: [], unlocks: [], story: 0, storySeen: 0, lastEnemyLanding: 285, lastPlayerLanding: 285, synchronized: false, syncEnergy: 0, sharedReturns: 0 }; }
 export function random(s: Campaign) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 export function addEvent(s: Campaign, kind: string, text: string) {
     s.history.push({ time: s.time, kind, text });
@@ -359,16 +361,20 @@ export function partnerRhythm(s: Campaign) {
         s.enemyStyle = (['press', 'wall', 'trickster', 'marathon'] as Style[])[Math.floor(random(s) * 4)];
     }
 }
+/** A point to whoever the orb got past. */
+function score(s: Campaign, won: boolean) {
+    if (won) { s.wins++; s.playerScore++; }
+    else { s.losses++; s.enemyScore++; }
+    s.winWindow.push(won ? 1 : 0);
+    if (s.winWindow.length > 12) s.winWindow.shift();
+}
 export function finishRound(s: Campaign, won: boolean, paid = 0) {
     s.phase = 'break';
     s.breakTime = 3;
     s.longestRound = Math.max(s.longestRound, s.roundTime);
     s.bestRally = Math.max(s.bestRally, s.returns);
-    if (won) { s.wins++; s.playerScore++; }
-    else { s.losses++; s.enemyScore++; }
+    score(s, won);
     s.lastResult = { won, returns: s.returns, seconds: s.roundTime, paid, reason: won ? 'It slipped past your partner, and its light is yours.' : s.player.locked ? 'Rest while the warmth settles. Your partner will wait.' : 'A missed touch. Everything you gathered stays with you.' };
-    s.winWindow.push(won ? 1 : 0);
-    if (s.winWindow.length > 12) s.winWindow.shift();
     partnerRhythm(s);
     progressStory(s);
     addEvent(s, 'rest', `The rhythm rests · ${s.returns} shared returns`);
@@ -422,13 +428,19 @@ export function forecast(ball: Ball, enemy = false, maxBounces = 99): Forecast {
     return { points, landing: null, bounces };
 }
 export const guideWidth = (level: number) => [0, 90, 62, 40, 23, 10, 0][Math.min(6, Math.max(0, level))];
+/** The orb that will reach this paddle first. */
+export function nextIncoming(s: Campaign, enemy: boolean): Ball | undefined {
+    const direction = enemy ? 1 : -1;
+    return [s.ball, ...s.echoes].filter(b => Math.sign(b.vx) === direction).sort((a, b) => enemy ? (950 - a.x) / a.vx - (950 - b.x) / b.vx : (a.x - 50) / -a.vx - (b.x - 50) / -b.vx)[0];
+}
+/** The landing guide follows the next orb coming to you, else the orb heading to your partner. */
 export function guide(s: Campaign) {
     if (!s.levels.analysis)
         return null;
-    const enemy = s.ball.vx > 0;
-    const f = forecast(s.ball, enemy, s.levels.bank2 ? 2 : s.levels.bank1 ? 1 : 0);
+    const b = nextIncoming(s, false) ?? s.ball, enemy = b.vx > 0;
+    const f = forecast(b, enemy, s.levels.bank2 ? 2 : s.levels.bank1 ? 1 : 0);
     const width = guideWidth(s.levels.analysis);
-    const landing = f.landing === null ? null : Math.max(20, Math.min(550, f.landing + s.ball.noise * width * .8));
+    const landing = f.landing === null ? null : Math.max(20, Math.min(550, f.landing + b.noise * width * .8));
     return { ...f, landing, width, enemy };
 }
 export const intercept = (s: Campaign, enemy: boolean) => forecast(s.ball, enemy).landing ?? 285;
@@ -441,8 +453,7 @@ function movePaddle(s: Campaign, enemy: boolean, dt: number, input: Input, share
     const p = enemy ? s.enemy : s.player, lv = s.levels, partner = enemy && !s.synchronized, a = attributes(s, enemy);
     let target = p.y;
     const automated = enemy || input.director || input.automation && lv.automation > 0 || s.synchronized;
-    const direction = enemy ? 1 : -1;
-    const incoming = [s.ball, ...s.echoes].filter(b => Math.sign(b.vx) === direction).sort((a, b) => enemy ? (950 - a.x) / a.vx - (950 - b.x) / b.vx : (a.x - 50) / -a.vx - (b.x - 50) / -b.vx)[0];
+    const incoming = nextIncoming(s, enemy);
     const controller = input.director && !enemy ? 5 : partner ? 1 : lv.automation;
     if (automated && incoming) {
         const horizon = enemy || input.director || s.synchronized ? 99 : lv.bank2 ? 2 : lv.bank1 ? 1 : 0;
@@ -530,7 +541,7 @@ function strikeLights(s: Campaign, b: Ball, x0: number, y0: number, shared: bool
         if (t.kind === 'mirror') b.vx = -b.vx;
         if (t.kind === 'prism')
             for (let i = 0; i < power && s.echoes.length < (s.synchronized ? 6 : 4); i++)
-                s.echoes.push({ ...b, vy: b.vy + (i % 2 ? -1 : 1) * Math.abs(b.vx) * .3 * (1 + (i >> 1)), spin: 0, spark: true });
+                s.echoes.push({ ...b, vy: b.vy + (i % 2 ? -1 : 1) * Math.abs(b.vx) * .3 * (1 + (i >> 1)), spin: 0 });
     }
 }
 function returnBall(s: Campaign, b: Ball, enemy: boolean, shared: boolean) {
@@ -591,6 +602,8 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
             return;
     }
     s.time += dt;
+    for (const b of s.slips) { advanceBall(b, dt); b.age += dt; }
+    s.slips = s.slips.filter(b => b.age < SLIP);
     s.focus = Math.max(0, s.focus - dt);
     s.focusCooldown = Math.max(0, s.focusCooldown - dt);
     if (s.phase === 'break') {
@@ -623,17 +636,21 @@ export function tick(s: Campaign, dt: number, input: Input = {}) {
             if (remainder > 0)
                 advanceBall(b, remainder);
         }
-        else if (b.spark) {
-            // Split-off light fades when missed; past your partner by hand it pays like a point without ending the rally.
-            s.echoes = s.echoes.filter(e => e !== b);
-            if (enemy && !shared) pay(s, pointPay(s));
-        }
-        else if (s.synchronized) {
+        // The closed circuit keeps its three orbs in play.
+        else if (s.synchronized && s.echoes.length <= 2) {
             Object.assign(b, makeBall(s, enemy ? -1 : 1));
         }
         else {
-            finishRound(s, enemy, enemy && !shared ? pay(s, pointPay(s)) : 0);
-            return;
+            // Every orb that gets past a paddle slips on and fades. By hand each is a point; the volley ends with the last orb.
+            s.slips.push({ ...b, age: 0 });
+            const paid = enemy && !shared ? pay(s, pointPay(s)) : 0, left = [s.ball, ...s.echoes].filter(o => o !== b);
+            if (!left.length) {
+                finishRound(s, enemy, paid);
+                return;
+            }
+            s.ball = left[0];
+            s.echoes = left.slice(1);
+            if (!s.synchronized) score(s, enemy);
         }
     }
 }

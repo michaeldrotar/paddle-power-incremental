@@ -72,7 +72,7 @@ The partner obeys the same heat rules and grows only through what you buy for it
 - **Drift:** the orb slows down.
 - **Eddy:** the orb bends away from whoever must catch it.
 - **Mirror:** the orb turns back toward whoever sent it, at the same angle.
-- **Prism:** the orb splits. Extra orbs pay like a point if they get past the partner by hand, and fade when missed without ending the rally.
+- **Prism:** the orb splits. Every orb plays the same: it sets off lights, can split again, quickens the volley with each return, and scores its own point when it gets past a paddle. The volley ends when the last orb is gone.
 
 Once the paddle plays itself, **Assistant's aim** lets it send returns straight through helpful lights whenever that path still lands within the partner's reach.
 
@@ -80,7 +80,7 @@ Once the paddle plays itself, **Assistant's aim** lets it send returns straight 
 
 The **Paddle assistant** follows the researched guide with the player's physical speed and heat limits, and takes over as soon as it is bought. Further levels take shorter steps, recenter while cool, reduce unnecessary corrections, and coast automatically. While the paddle plays itself, the upgrades stay open beside the court and the HUD shows energy per minute, so play becomes choosing what makes the rhythm more efficient. Once the paddle plays itself the rally is shared: points stop paying, and every return from either paddle pays more the longer the volley runs, so a quick orb and a partner that keeps up earn the most. A missed orb is reborn on its own after three seconds. Manual input takes over and closes the upgrades; **A** switches the assistant back on.
 
-Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court, **Brighter orb**, and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. Missed lights re-serve; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
+Shared returns also build connection. Gather connection and energy to **Link another court**, retaining training. With a linked court, **Brighter orb**, and sufficient cooling, bearings, and reservoir upgrades, **Close the circuit** turns three balls into an automated shared generator. Both paddles use the player's machinery. The circuit keeps three orbs in play: a missed one re-serves, while extra orbs from a prism slip away; generation keeps building energy and connection for further expansion. Circuit toggling switches between a single-ball rally and the automated three-ball installation.
 
 ## Menus, saves, and developer tools
 
@@ -103,7 +103,7 @@ npm run simulate -- 24 adaptive 21413
 
 Simulation accepts hours up to 168, an `adaptive`, `balanced`, or `greedy` buyer, and an integer seed. Reports and [summary.json](simulation-results/summary.json) are written to `simulation-results/`. Four 24-hour benchmark campaigns check gradual awakening, shared generation, varied partner rhythms, continued upgrades, and late court expansion. Director timings are not human playtest timings.
 
-Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, the schematic's wiring and blueprints, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
+Behavioral tests cover input switching, gradual story and movement, retained charge, full ball visibility before partner reveal, continuous handoff, an opening that banks nothing, Pong angles, aim spread and motion curve by hand, point payouts by hand, each light's effect, split orbs that each score and end the volley only with the last, the assistant's aim, shared volley payouts once automated, partner growth only from your purchases, cooperative placement, no miss payout, overheat collisions, upgrades, the schematic's wiring and blueprints, forecasts, automation, save migration, and deterministic replay. Browser checks cover keyboard-only start, improvements, menus and developer tools, adaptive shortcut prompts, phone layout, story states, the upgrades between points, purchases, sandbox isolation, instant reset, and the installation flow.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium

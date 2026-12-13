@@ -1,9 +1,9 @@
 import './game.css';
-import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, revealed, blueprintNote, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, guide, cooperative, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
+import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, revealed, blueprintNote, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, SLIP, guide, cooperative, type Ball, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
-import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, SLIP, type Float } from './view.ts';
+import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, type Float } from './view.ts';
 import { labMarkup } from './lab-markup.ts';
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 // 24-unit stroke icons.
@@ -85,10 +85,7 @@ try { devMode = localStorage.getItem('paddle-power-dev-mode') !== 'off'; } catch
 let promptDevice:'keyboard'|'pointer'|'touch'=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
 const paddleInput = new PaddleControls();
 let observedRound = 0;
-let live = load(), state = live, sandbox = false, director = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail: {
-    x: number;
-    y: number;
-}[] = [], seenReturns = 0;
+let live = load(), state = live, sandbox = false, director = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail = new Map<Ball, { x: number; y: number }[]>(), seenReturns = 0;
 let shownShop = '', floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
 const tipsShown = new Set<string>();
 $('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
@@ -259,7 +256,7 @@ function render() {
 $('#play').onclick = () => { startRound(state); rebaseRound(); setScreen('playing'); };
 $('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); restStop(); };
 $('#next-round').onclick = serve;
-$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; speed = 1; trail = []; accumulator = 0; setScreen('opening'); render(); };
+$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; speed = 1; trail.clear(); accumulator = 0; setScreen('opening'); render(); };
 $('#menu-open').onclick = openMenu;
 $('#opening-menu').onclick = openMenu;
 $('#menu-close').onclick = resume;
@@ -388,7 +385,7 @@ $('#reset').onclick = () => {
     html('#lab-result', 'Choose a duration. A 24-hour run usually takes a few seconds.');
     html('#lab-checkpoints', '');
     live = createCampaign(); state = live; sandbox = false; director = false;
-    operator = false; speed = 1; trail = []; seenReturns = 0;
+    operator = false; speed = 1; trail.clear(); seenReturns = 0;
     saveTime = 0; menuOrigin = 'opening'; rebaseRound(); persist(); setScreen('opening');
 };
 function watch(s: Campaign) {
@@ -399,7 +396,7 @@ function watch(s: Campaign) {
     state = structuredClone(s);
     speed = 1;
     accumulator = 0;
-    trail = [];
+    trail.clear();
     $<HTMLSelectElement>('#watch-speed').value = '1';
     setScreen('playing');
     rebaseRound();
@@ -407,7 +404,7 @@ function watch(s: Campaign) {
 }
 $('#opening-back').onclick = () => $('#exit-sandbox').click();
 function leaveSandbox(next?: Screen) {
-    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; trail = [];
+    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; trail.clear();
     rebaseRound();
     if (next === 'menu') menuOrigin = state.phase === 'ready' ? 'opening' : 'playing';
     setScreen(next ?? (state.phase === 'ready' ? 'opening' : 'playing'));
@@ -519,15 +516,16 @@ function frame(now: number) {
         persist();
         saveTime = 0;
     }
+    // Every orb in play leaves its own trail.
     if (state.phase === 'rally' && state.story === state.storySeen) {
-        trail.push({ x: state.ball.x, y: state.ball.y });
-        if (trail.length > 12)
-            trail.shift();
+        const orbs = [state.ball, ...state.echoes];
+        for (const b of trail.keys()) if (!orbs.includes(b)) trail.delete(b);
+        for (const b of orbs) { const t = trail.get(b) ?? []; t.push({ x: b.x, y: b.y }); if (t.length > 12) t.shift(); trail.set(b, t); }
     }
     else
-        trail = [];
+        trail.clear();
     if (screen === 'playing' || screen === 'signal' || screen === 'upgrades')
-        drawCourt(ctx, state, trail, floats, !playsItself() && !director);
+        drawCourt(ctx, state, [...trail.values()], floats, !playsItself() && !director);
     requestAnimationFrame(frame);
 }
 // The canvas fills the screen; the court fits between the HUD and the dock unless the layout floats them over its margins.
