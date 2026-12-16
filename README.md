@@ -76,7 +76,7 @@ The partner obeys the same heat rules and grows only through what you buy for it
 - **Mirror:** the orb turns back toward whoever sent it, at the same angle.
 - **Prism:** the orb splits. Every orb plays the same: it sets off lights, can split again, quickens the volley with each return, and scores its own point when it gets past a paddle. The volley ends when the last orb is gone.
 
-Once the paddle plays itself, **Assistant's aim** lets it send returns straight through helpful lights whenever that path still lands within the partner's reach.
+Once the paddle plays itself, **Assistant's aim** looks for returns through lights, including bank shots off the walls. It picks a route the partner can reach and higher levels allow it to send the partner farther for a light.
 
 ## Automation and expansion
 
