@@ -76,7 +76,7 @@ The partner obeys the same heat rules and grows only through what you buy for it
 - **Mirror:** the orb turns back toward whoever sent it, at the same angle.
 - **Prism:** the orb splits. Every orb plays the same: it sets off lights, can split again, quickens the volley with each return, and scores its own point when it gets past a paddle. The volley ends when the last orb is gone.
 
-Once the paddle plays itself, **Assistant's aim** lets it send returns straight through helpful lights whenever that path still lands within the partner's reach.
+Once the paddle plays itself, **Assistant's aim** looks for returns through lights, including bank shots off the walls. It picks a route the partner can reach and higher levels allow it to send the partner farther for a light.
 
 ## Automation and expansion
 
@@ -93,6 +93,8 @@ Careers save every three real seconds, on purchases, and on leaving. Reload reta
 **Dev mode on** is enabled by default and labeled on the title, court, and menu. Its toggle persists separately from career progress. **Simulator** runs rapid seeded campaigns and offers checkpoints watched at 1×, 10×, or 100×. The director chooses upgrades, reads trajectories exactly, manages heat, and links courts while obeying physical movement limits. Rapid and watched runs use identical fixed steps. Reports can be downloaded; career and sandbox saves stay isolated. Automatic narration acknowledgment means reported timings measure active play.
 
 The Dev menu also opens three repeatable playtests. **First Contact** starts just before the first orb reaches the paddle. **First Automation** starts with the assistant on, Glimmer built, and 1,200 energy to spend. **Running Circuit** opens with three orbs and both paddles generating energy. **Restart scenario** restores the starting setup. **Return to career** resumes the career from where you opened the menu. Reloading during a playtest takes you back to the career title screen.
+
+In **First Automation**, choose **Steady rally** or **Bank through lights** in the workshop. Either choice spends 1,200 energy and starts a fresh run from the same court. Compare the energy earned, peak heat and misses after 90 seconds. Gold dashes show an upcoming wall bounce. **Restart scenario** repeats the selected build.
 
 **Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key.
 

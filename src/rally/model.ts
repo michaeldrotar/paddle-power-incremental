@@ -130,7 +130,7 @@ export const stats: Record<Stat, {
     bank1: { name: 'One-bounce forecast', base: 650, description: 'Keep the landing guide after one wall bounce. Requires a landing guide.', opens: 4, parent: 'analysis', track: 'you' },
     bank2: { name: 'Two-bounce forecast', base: 4800, description: 'Forecast through two wall bounces. A major leap in foresight.', opens: 5, parent: 'bank1', track: 'you' },
     automation: { name: 'Paddle assistant', base: 650, description: 'Let go. An assistant follows your guide, obeying the same heat and speed limits.', opens: 5, parent: 'analysis', track: 'you' },
-    aimAssist: { name: 'Assistant’s aim', base: 900, description: 'The assistant sends returns through helpful lights while keeping them in your partner’s reach.', opens: 6, parent: 'automation', track: 'you' },
+    aimAssist: { name: 'Assistant’s aim', base: 900, description: 'Aim through lights directly or off a wall. Longer routes can earn more energy and make your partner work harder.', opens: 6, parent: 'automation', track: 'you' },
     mateDrive: { name: 'Partner’s drive', base: 40, description: 'Your partner travels 8% faster and makes 3% less heat per pixel.', opens: 5, parent: 'mateCooling', track: 'partner' },
     mateReach: { name: 'Partner’s paddle', base: 35, description: 'Add 7 px to your partner’s paddle. It reaches more of your returns.', opens: 5, track: 'partner' },
     mateCooling: { name: 'Partner’s cooling', base: 30, description: 'Your partner sheds heat faster, makes less of it and holds more before shutdown.', opens: 5, track: 'partner' },
@@ -316,7 +316,7 @@ export function upgradeEffect(s: Campaign, k: Stat) {
     if (k === 'aim')
         return `${s.levels.aim ? '' : 'Shows your return paths · '}spread ±${Math.round(Math.atan(aimSpread(s.levels.aim)) * 180 / Math.PI)}° → ±${Math.round(Math.atan(aimSpread(s.levels.aim + 1)) * 180 / Math.PI)}°`;
     if (k === 'aimAssist')
-        return `${s.levels.aimAssist * 25}% → ${(s.levels.aimAssist + 1) * 25}% of returns aimed`;
+        return `Aim up to ${aimTravel(s.levels.aimAssist + 1)} px beyond your partner’s paddle`;
     if (k === 'recovery')
         return `${before.cooling.toFixed(1)} → ${after.cooling.toFixed(1)} heat lost / second at rest`;
     if (k === 'endurance')
@@ -488,16 +488,26 @@ function movePaddle(s: Campaign, enemy: boolean, dt: number, input: Input, share
 }
 /** The lights the assistant aims for, most valuable first. */
 const aimFor: Bonus[] = ['prism', 'glimmer', 'mirror', 'frost', 'gust'];
-/** With Assistant's aim, a straight return through a light whose path still lands within the other paddle's reach. */
-function aimedShot(s: Campaign, b: Ball, other: Paddle, reach: number) {
-    if (!s.levels.aimAssist || random(s) >= s.levels.aimAssist * .25)
+const aimTravel = (level: number) => 90 + level * 30;
+/** Unfold the walls to aim straight at a light or its reflection, then fold the landing back onto the court. */
+function aimedShot(s: Campaign, b: Ball, speed: number, otherStats: ReturnType<typeof attributes>) {
+    const level = s.levels.aimAssist, other = s.enemy;
+    if (!level || other.locked)
         return null;
     for (const k of aimFor) {
         const t = s.targets.find(t => t.kind === k && t.wait === 0);
         if (!t) continue;
-        const slope = (t.y - b.y) / (t.x - b.x);
-        if (Math.abs(slope) <= 1.35 && Math.abs(fold(b.y + slope * (950 - b.x)) - other.y) <= reach)
-            return slope;
+        let best: { slope: number; travel: number } | null = null;
+        for (const image of [40 - t.y, 1100 - t.y, t.y]) {
+            const slope = (image - b.y) / (t.x - b.x);
+            if (Math.abs(slope) > 1.35) continue;
+            const landing = fold(b.y + slope * (950 - b.x));
+            const travel = Math.max(0, Math.abs(landing - other.y) - otherStats.height / 2);
+            const flight = (950 - b.x) * Math.hypot(1, slope) / speed;
+            if (travel > Math.min(aimTravel(level), otherStats.speed * flight) || best && travel >= best.travel) continue;
+            best = { slope, travel };
+        }
+        if (best) return best.slope;
     }
     return null;
 }
@@ -565,7 +575,7 @@ function returnBall(s: Campaign, b: Ball, enemy: boolean, shared: boolean) {
             virtualTarget = random(s) < .5 ? 40 - target : 1100 - target;
         slope = Math.max(-1.35, Math.min(1.35, (virtualTarget - b.y) / 900));
         spin = (random(s) - .5) * 2 * attack * 22;
-        const shot = enemy ? null : aimedShot(s, b, other, Math.max(otherStats.height / 2, reach));
+        const shot = enemy ? null : aimedShot(s, b, aim.speed, otherStats);
         if (shot !== null) { slope = shot; spin = 0; }
     }
     else {

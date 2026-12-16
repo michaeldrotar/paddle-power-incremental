@@ -150,6 +150,19 @@ button.node:hover:enabled{background:none;border:0}
 .game[data-shop="dock"] .machine{grid-template-columns:1fr;gap:10px}
 .game[data-shop="dock"] #training{--cw:62px;--ch:64px;--icon:38px}
 .game[data-shop="dock"] #part{gap:8px;padding:12px 14px}.game[data-shop="dock"] #part .build{min-height:40px}
+#automation-comparison{border:1px solid var(--edge);border-radius:8px;padding:12px;margin:0 0 14px;background:#101b15;color:#dce8d6}
+#automation-comparison h3{margin:0;font-size:15px;font-weight:600}
+#automation-comparison p{margin:6px 0;font-size:11px;line-height:1.5;color:#a6b99b}
+.compare-builds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.compare-builds button{min-height:44px;padding:7px;font-size:12px}
+.compare-builds button[aria-pressed="true"]{border-color:#c4f795;color:#d9f8be;background:#233521}
+.compare-stats dl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 8px;font-variant-numeric:tabular-nums}
+.compare-stats dt,.compare-heat{font-size:10px;color:#a6b99b}
+.compare-stats dd{margin:4px 0 0;font-size:14px;color:#e1efdb}
+.compare-heat{display:grid;grid-template-columns:68px minmax(40px,1fr) 96px;align-items:center;gap:6px;margin-top:4px}
+.compare-heat meter{width:100%;height:10px}
+.compare-heat span{text-align:right;font-variant-numeric:tabular-nums}
+.compare-bank{color:#ffc787}
 /* Pause is a full game state; its choices use the same paddle marker as Begin. */
 .game-prompt{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:168px;min-height:48px;padding:12px 25px;border:0;border-radius:0;background:transparent;color:#b7cbaa;box-shadow:none;font:400 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;transition:color 100ms ease;text-shadow:0 0 16px #b7d7a41a;touch-action:manipulation}
 .game-prompt::before{content:"";position:absolute;left:5px;top:50%;width:3px;height:12px;background:currentColor;opacity:.35;transform:translate(-4px,-50%);transition:transform 100ms ease,opacity 100ms ease}

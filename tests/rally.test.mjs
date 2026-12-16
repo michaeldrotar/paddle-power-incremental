@@ -77,6 +77,25 @@ test('assistant’s aim sends a shared return through a light that still lands w
  s.targets=[{kind:'glimmer',x:500,y:300,wait:0,hit:-99}];s.ball={x:51,y:285,vx:-300,vy:0,spin:0,noise:0};
  tick(s,STEP,{automation:true});assert.ok(Math.abs(s.ball.vy/s.ball.vx-15/450)<1e-9);assert.equal(s.ball.spin,0);
 });
+test('assistant banks through Glimmer when the direct route would leave the partner behind', () => {
+    const s = createCampaign();
+    s.story = s.storySeen = 6;
+    Object.assign(s.levels, { automation: 1, aimAssist: 1, glimmer: 1 });
+    startRound(s);
+    s.enemy.y = 348;
+    const glimmer = { kind: 'glimmer', x: 650, y: 150, wait: 0, hit: -99 };
+    s.targets = [glimmer];
+    s.ball = { x: 51, y: 285, vx: -300, vy: 0, spin: 0, noise: 0 };
+
+    tick(s, STEP, { automation: true });
+    const route = forecast(s.ball, true);
+    assert.equal(route.bounces, 1);
+    assert.ok(Math.abs(route.landing - s.enemy.y) < 5);
+    const returnEnergy = s.earned;
+    while (s.ball.x < glimmer.x && s.phase === 'rally') tick(s, STEP, { automation: true });
+    assert.ok(glimmer.hit > 0);
+    assert.ok(s.earned > returnEnergy);
+});
 test('only a new phase of play tells a story; progress between phases unlocks silently',()=>{
  const s=createCampaign();finishRound(s,false);assert.equal(s.storySeen,0);acknowledgeStory(s);
  for(let i=0;i<8;i++)finishRound(s,i%2===0);assert.ok(s.story>=3);assert.equal(s.storySeen,s.story);
