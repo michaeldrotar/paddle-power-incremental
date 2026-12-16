@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paddle Power deployment plan</title>
+  <style>
+    body { margin: 2rem auto; padding: 0 1rem; max-width: 44rem; font: 1rem/1.5 system-ui, sans-serif; }
+    h2 { margin-top: 2rem; }
+    code { overflow-wrap: anywhere; }
+    .goals { list-style: none; padding: 0; }
+    .goals li { margin-block: .4rem; }
+    input[type=checkbox] { margin-inline: 0 .5rem; }
+  </style>
+</head>
+<body>
+  <h1>Paddle Power deployment plan</h1>
+  <ul class="goals" aria-label="Goals">
+    <li><label><input type="checkbox" checked disabled>Configure the static build and GitHub check</label></li>
+    <li><label><input type="checkbox" checked disabled>Verify local play and worktree port isolation</label></li>
+    <li><label><input type="checkbox" disabled>Connect GitHub and protect both stable URLs</label></li>
+    <li><label><input type="checkbox" disabled>Verify hosted play, refresh, and branch previews</label></li>
+  </ul>
+  <nav aria-label="Contents">
+    <ol>
+      <li><a href="#sources">Deployment sources</a></li>
+      <li><a href="#setup">Vercel setup</a></li>
+      <li><a href="#automated">Automated checks</a></li>
+      <li><a href="#playtest">Hosted playtest</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="sources">Deployment sources</h2>
+  <ul>
+    <li><strong>Production.</strong> Use the Vercel project domain. Merge reviewed changes with a passing Build and test check into <code>main</code>, the production branch.</li>
+    <li><strong>Staging.</strong> Use the generated branch URL for a long-lived <code>staging</code> branch. Create it from <code>main</code>, then merge selected work into it for development playtests. Send production changes through their own review against <code>main</code>.</li>
+    <li><strong>Branch previews.</strong> Use the generated preview URL on each feature branch. The <a href="https://vercel.com/docs/deployments/generated-urls">branch URL</a> follows the latest deployment for its branch and keeps one save origin.</li>
+  </ul>
+  <p>One project uses one Git connection and one access policy. A separate staging project would duplicate those settings and builds. The game has a local Dev mode setting. Hosting uses branch selection and needs no new game flag.</p>
+
+  <h2 id="setup">Vercel setup</h2>
+  <ol>
+    <li>Use the <a href="https://github.com/michaeldrotar/paddle-power-incremental">public GitHub repository</a>. The owner grants the <a href="https://vercel.com/docs/git/vercel-for-github">Vercel GitHub integration</a> access to it.</li>
+    <li>Reuse the project in the <a href="https://vercel.com/dashboard">Vercel dashboard</a> if one exists. Otherwise create it without a deployment using <a href="https://vercel.com/docs/cli/project"><code>vercel project add</code></a>. In the project’s Deployment Protection settings, select <strong>Vercel Authentication → All Deployments</strong> before connecting Git or deploying. The owner manages access. <a href="https://vercel.com/changelog/protect-production-deployments-for-free-on-every-plan">Vercel authentication settings</a></li>
+    <li>Connect Git, confirm <code>main</code> under Production Branch Tracking, and deploy from <code>main</code> and <code>staging</code>. The <a href="vercel.json">build configuration</a> uses Node 22, <code>npm ci</code>, and <code>npm run build</code>, with static output in <code>dist</code>.</li>
+  </ol>
+
+  <h2 id="automated">Automated checks</h2>
+  <p>The <a href=".github/workflows/build.yml">GitHub check</a> installs from the lockfile, builds, and runs unit tests for pull requests and pushes to <code>main</code>. Use <code>PADDLE_PORT=5175 npm run test:browser</code> with Chromium installed to check the game locally on that port. With the review server already running on the same port, Playwright should fail before starting any tests.</p>
+
+  <h2 id="playtest">Hosted playtest</h2>
+  <ol>
+    <li>In a signed-out session, open production, staging, and a feature preview. Each should require Vercel sign-in.</li>
+    <li>Use a fresh authorized browser profile on each stable URL. On desktop, press Enter and let the opening orb reach the paddle. Make a small vertical move once the tutorial allows it.</li>
+    <li>Reload the same URL. Start from the title and check that the opening resumes from the saved contact.</li>
+    <li>Repeat in a fresh authorized profile at a portrait viewport around 390 × 844. Start with a tap, then drag sideways once the paddle awakens and confirm it sits at the bottom. Reload and check the saved progress again. The playtest creates its own career.</li>
+    <li>Confirm a feature branch gets a protected preview and does not change the staging or production deployment. Check in Vercel that the stable URLs point to the expected Git commits.</li>
+  </ol>
+</body>
+</html>
