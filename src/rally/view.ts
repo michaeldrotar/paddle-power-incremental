@@ -32,10 +32,15 @@ export const toScreen = (x: number, y: number): [number, number] => view.rot ? [
 export const upright = () => view.rot;
 /** Court height under a CSS px point within the canvas. */
 export const courtY = (px: number, py: number) => view.rot ? (px - view.ox) / view.k : (py - view.oy) / view.k;
+function drawPath(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[]) {
+    ctx.beginPath();
+    points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.stroke();
+}
 export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trails: {
     x: number;
     y: number;
-}[][], floats: Float[] = [], aiming = false) {
+}[][], floats: Float[] = [], aiming = false, showRoutes = false) {
     const { rot, k, dpr } = view, px = k * dpr, blur = (n: number) => n * Math.min(1.6, px);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a1013';
@@ -74,9 +79,7 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trails: {
             ctx.lineWidth = 1.5;
             ctx.strokeStyle = '#bdf3a35c';
             ctx.setLineDash([5, 9]);
-            ctx.beginPath();
-            prediction.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-            ctx.stroke();
+            drawPath(ctx, prediction.points);
             ctx.setLineDash([]);
         }
         if (prediction.landing !== null) {
@@ -91,6 +94,14 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trails: {
             ctx.lineTo(marker, Math.max(low + 3, high));
             ctx.stroke();
         }
+    }
+    if (showRoutes && s.phase === 'rally' && s.ball.vx > 0) {
+        const route = forecast(s.ball, true);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = route.bounces ? '#ffc787b8' : '#bdf3a380';
+        ctx.setLineDash([6, 8]);
+        drawPath(ctx, route.points);
+        ctx.setLineDash([]);
     }
     if (s.intro.completed) {
         for (const t of s.targets) {
@@ -141,9 +152,7 @@ export function drawCourt(ctx: CanvasRenderingContext2D, s: Campaign, trails: {
                 const slope = aim.slope + side * aim.spread, vx = aim.speed / Math.sqrt(1 + slope * slope);
                 ctx.strokeStyle = side ? '#bdf3a338' : '#bdf3a380';
                 ctx.setLineDash(side ? [] : [4, 8]);
-                ctx.beginPath();
-                forecast({ x: 50, y: arrival, vx, vy: vx * slope, spin: aim.spin, noise: 0 }, true, 3).points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-                ctx.stroke();
+                drawPath(ctx, forecast({ x: 50, y: arrival, vx, vy: vx * slope, spin: aim.spin, noise: 0 }, true, 3).points);
             }
             ctx.setLineDash([]);
             ctx.globalAlpha = 1;

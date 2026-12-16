@@ -94,6 +94,8 @@ Careers save every three real seconds, on purchases, and on leaving. Reload reta
 
 The Dev menu also opens three repeatable playtests. **First Contact** starts just before the first orb reaches the paddle. **First Automation** starts with the assistant on, Glimmer built, and 1,200 energy to spend. **Running Circuit** opens with three orbs and both paddles generating energy. **Restart scenario** restores the starting setup. **Return to career** resumes the career from where you opened the menu. Reloading during a playtest takes you back to the career title screen.
 
+In **First Automation**, choose **Steady rally** or **Bank through lights** in the workshop. Either choice spends 1,200 energy and starts a fresh run from the same court. Compare the energy earned, peak heat and misses after 90 seconds. Gold dashes show an upcoming wall bounce. **Restart scenario** repeats the selected build.
+
 **Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key.
 
 ## Verify and measure

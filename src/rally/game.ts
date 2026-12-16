@@ -2,6 +2,8 @@ import './game.css';
 import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, revealed, blueprintNote, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, SLIP, guide, cooperative, type Ball, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
 import { createScenario, scenarios, type ScenarioId } from './scenarios.ts';
+import { applyAutomationBuild, type AutomationBuild } from './automation-builds.ts';
+import { createAutomationPanel } from './automation-panel.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
 import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, type Float } from './view.ts';
@@ -83,6 +85,7 @@ type CareerScreen = 'opening' | 'playing' | 'signal' | 'upgrades';
 type SandboxKind = 'story' | 'director' | ScenarioId;
 interface Sandbox {
     kind: SandboxKind;
+    automationBuild?: AutomationBuild;
     career: { screen: CareerScreen; operator: boolean; selected: Stat | null; taught: boolean; tipsShown: Set<string> };
 }
 let screen: Screen = 'opening';
@@ -111,6 +114,8 @@ $('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen=
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
 const canvas = $<HTMLCanvasElement>('#rally-canvas'), ctx = canvas.getContext('2d')!;
+const comparison = createAutomationPanel(build => launchScenario('first-automation', build));
+$('#workshop-note').before(comparison.element);
 document.querySelectorAll<HTMLElement>('.state-screen').forEach(el => { const content = document.createElement('div'); content.className = 'screen-content'; while (el.firstChild)
     content.append(el.firstChild); el.append(content); });
 function setScreen(next: Screen) {
@@ -181,6 +186,8 @@ function render() {
     $('#game-screen').dataset.shop = shop;
     $('#workshop').hidden = !shop;
     $('#workshop-close').hidden = shop !== 'rest';
+    const comparingCourt = scenario === 'first-automation';
+    comparison.render(s, comparingCourt && !!shop);
     if (shop) {
         const r = s.lastResult, rest = shop === 'rest';
         $('#workshop-signal').textContent = rest ? `You ${s.playerScore} · ${s.enemyScore} Partner · ${money(s.roundIncome)} e this volley` : 'The paddle plays itself';
@@ -255,8 +262,10 @@ function render() {
         const chosen = selection(s);
         html('#part', partDetails(s, chosen));
         for (const b of document.querySelectorAll<HTMLElement>('#training [data-stat]')) { const k = b.dataset.stat as Stat; b.classList.toggle('ready', affordable(s, k)); b.toggleAttribute('aria-current', k === chosen); b.style.setProperty('--p', String(Math.min(1, s.capital / cost(s, k)))); }
-        // Each time the schematic opens, bring the part in focus into view.
-        if (shop !== shownShop) $(`#training [data-stat="${chosen}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        if (shop !== shownShop) {
+            if (comparingCourt) $('#workshop').scrollTop = 0;
+            else $(`#training [data-stat="${chosen}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        }
     }
     shownShop = shop;
     $('#ownership').hidden = s.story < 6;
@@ -425,9 +434,9 @@ function clearRunDisplay() {
     rebaseRound();
     $<HTMLSelectElement>('#watch-speed').value = '1';
 }
-function enterSandbox(kind: SandboxKind, next: Campaign, nextScreen: Screen = 'playing') {
+function enterSandbox(kind: SandboxKind, next: Campaign, nextScreen: Screen = 'playing', automationBuild?: AutomationBuild) {
     persist();
-    sandbox = { kind, career: sandbox?.career ?? { screen: menuOrigin, operator, selected, taught, tipsShown } };
+    sandbox = { kind, automationBuild, career: sandbox?.career ?? { screen: menuOrigin, operator, selected, taught, tipsShown } };
     state = next;
     operator = state.levels.automation > 0;
     selected = null; taught = false; tipsShown = new Set();
@@ -435,11 +444,15 @@ function enterSandbox(kind: SandboxKind, next: Campaign, nextScreen: Screen = 'p
     setScreen(nextScreen);
 }
 function watch(s: Campaign) { enterSandbox('director', structuredClone(s)); }
-function launchScenario(id: ScenarioId) {
+function launchScenario(id: ScenarioId, build?: AutomationBuild) {
     if (!devMode) return;
     const next = createScenario(id);
+    if (id === 'first-automation') {
+        comparison.begin(next, build);
+        if (build) applyAutomationBuild(next, build);
+    }
     if (next.phase === 'ready') startRound(next);
-    enterSandbox(id, next);
+    enterSandbox(id, next, 'playing', build);
 }
 for (const id of scenarioIds) $(`#${id}`).onclick = () => launchScenario(id);
 $('#opening-back').onclick = () => $('#exit-sandbox').click();
@@ -453,7 +466,7 @@ function leaveSandbox(next?: 'menu') {
     setScreen(next ?? career.screen);
 }
 for (const prefix of ['', 'menu-']) {
-    $(`#${prefix}restart-scenario`).onclick = () => { const id = activeScenario(); if (id) launchScenario(id); };
+    $(`#${prefix}restart-scenario`).onclick = () => { const id = activeScenario(); if (id) launchScenario(id, sandbox?.automationBuild); };
     $(`#${prefix}exit-sandbox`).onclick = () => leaveSandbox();
 }
 $('#watch-speed').onchange = () => { speed = Number($<HTMLSelectElement>('#watch-speed').value); };
@@ -511,6 +524,7 @@ function frame(now: number) {
     const elapsed = previous ? Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000) : 0;
     previous = now;
     const dt = Math.min(.1, elapsed), capital = state.capital, director = isDirector();
+    const comparingBuild = !!sandbox?.automationBuild;
     if (screen === 'playing') {
         tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
@@ -521,6 +535,7 @@ function frame(now: number) {
                 if (observedRound !== state.round)
                     rebaseRound();
                 tick(state, STEP, { target: paddleInput.target(state.player.y, STEP), automation: operator });
+                if (comparingBuild) comparison.observe(state);
                 if (observedRound !== state.round)
                     rebaseRound();
                 if (state.storySeen < state.story) {
@@ -571,7 +586,7 @@ function frame(now: number) {
     else
         trail.clear();
     if (screen === 'playing' || screen === 'signal' || screen === 'upgrades')
-        drawCourt(ctx, state, [...trail.values()], floats, !playsItself() && !director);
+        drawCourt(ctx, state, [...trail.values()], floats, !playsItself() && !director, comparingBuild && operator);
     requestAnimationFrame(frame);
 }
 // The canvas fills the screen; the court fits between the HUD and the dock unless the layout floats them over its margins.
