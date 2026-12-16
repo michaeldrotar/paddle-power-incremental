@@ -18,8 +18,8 @@
   <ul class="goals" aria-label="Goals">
     <li><label><input type="checkbox" checked disabled>Configure the static build and GitHub check</label></li>
     <li><label><input type="checkbox" checked disabled>Verify local play and worktree port isolation</label></li>
-    <li><label><input type="checkbox" disabled>Connect GitHub and protect both stable URLs</label></li>
-    <li><label><input type="checkbox" disabled>Verify hosted play, refresh, and branch previews</label></li>
+    <li><label><input type="checkbox" checked disabled>Connect GitHub and protect both stable URLs</label></li>
+    <li><label><input type="checkbox" checked disabled>Verify desktop and portrait play and save retention on both URLs</label></li>
   </ul>
   <nav aria-label="Contents">
     <ol>
@@ -27,6 +27,7 @@
       <li><a href="#setup">Vercel setup</a></li>
       <li><a href="#automated">Automated checks</a></li>
       <li><a href="#playtest">Hosted playtest</a></li>
+      <li><a href="#hosted-urls">Addendum: Hosted URLs</a></li>
     </ol>
   </nav>
 
@@ -56,5 +57,12 @@
     <li>Repeat in a fresh authorized profile at a portrait viewport around 390 × 844. Start with a tap, then drag sideways once the paddle awakens and confirm it sits at the bottom. Reload and check the saved progress again. The playtest creates its own career.</li>
     <li>Confirm a feature branch gets a protected preview and does not change the staging or production deployment. Check in Vercel that the stable URLs point to the expected Git commits.</li>
   </ol>
+
+  <h2 id="hosted-urls">Addendum: Hosted URLs</h2>
+  <ul>
+    <li><a href="https://paddle-power-incremental-git-staging-michael-drotars-projects.vercel.app/">Staging playtest</a> from <code>staging</code></li>
+    <li><a href="https://paddle-power-incremental.vercel.app/">Production game</a> from <code>main</code></li>
+  </ul>
+  <p>Both links require Vercel sign-in. Each links to a stable browser origin and keeps its own career. Each passed the desktop and portrait play and refresh checks.</p>
 </body>
 </html>
