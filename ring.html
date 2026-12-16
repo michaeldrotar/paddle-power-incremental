@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0a1013">
+    <title>Circular Generator · Paddle Power</title>
+</head>
+<body class="ring-preview">
+    <main class="rig">
+        <header class="rig-heading">
+            <h1>Circular Generator</h1>
+            <p>Change the return angle to find a path that keeps the orbs in play.</p>
+        </header>
+
+        <figure class="court">
+            <canvas id="ring" role="img" aria-label="Circular court with five paddles, one open slot, and three orbs" aria-describedby="court-key"></canvas>
+            <figcaption id="court-key">Solid paddles return orbs. Gaps let them escape.</figcaption>
+        </figure>
+
+        <section class="console" aria-label="Generator controls and trial results">
+            <div class="dial">
+                <div class="dial-heading">
+                    <label for="angle">Return angle</label>
+                    <span id="angle-value" aria-hidden="true">30°</span>
+                </div>
+                <input id="angle" type="range" min="0" max="60" value="30" aria-describedby="angle-help">
+                <div class="dial-limits" aria-hidden="true"><span>0°</span><span>60°</span></div>
+                <p id="angle-help">0° is straight across. Changes reset the trial.</p>
+            </div>
+
+            <div class="trial">
+                <dl class="readings">
+                    <div><dt>Energy</dt><dd class="energy"><span id="energy">0</span> <small>e</small></dd></div>
+                    <div><dt>Returns</dt><dd id="returns">0</dd></div>
+                    <div><dt>Misses</dt><dd id="misses">0</dd></div>
+                </dl>
+                <p>Each orb earns more on consecutive returns and starts over when it misses.</p>
+                <div class="trial-footer">
+                    <div class="trial-progress">
+                        <span id="elapsed">0.0 / 12 s</span>
+                        <progress id="trial-progress" value="0" max="12" aria-label="Trial progress"></progress>
+                    </div>
+                    <button id="run" type="button">Pause trial</button>
+                </div>
+                <p id="trial-result" class="visually-hidden" role="status"></p>
+            </div>
+        </section>
+    </main>
+    <script type="module" src="/src/ring.ts"></script>
+</body>
+</html>
