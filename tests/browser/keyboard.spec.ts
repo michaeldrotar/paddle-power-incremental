@@ -23,6 +23,6 @@ test('the complete upgrade and simulator path works without a mouse',async({page
  await page.keyboard.press('l');await expect(page.locator('#lab')).toBeVisible();await page.keyboard.press('Tab');await expect(page.locator('#lab-hours')).toBeFocused();await page.keyboard.press('ArrowUp');
  await page.keyboard.press('Escape');await expect(page.locator('#menu')).toBeVisible();await page.keyboard.press('d');await expect(page.locator('#dev-tools')).toBeHidden();await page.keyboard.press('d');await expect(page.locator('#dev-tools')).toBeVisible();
  // The instant reset has no global letter key: deliberately select it, then press Enter.
- await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await expect(page.locator('#reset')).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#opening')).toBeVisible();await expect(page.locator('#play')).toHaveText('Begin');
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.keyboard.press('ArrowUp');await expect(page.locator('#reset')).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#opening')).toBeVisible();await expect(page.locator('#play')).toHaveText('Begin');
  expect(errors).toEqual([]);
 });
