@@ -4,14 +4,14 @@ A local browser incremental about awakening through a shared rally. A faintly gl
 
 ## Run
 
-Requires Node.js 22.18+ and npm.
+Requires Node.js 22 (22.18 or later) and npm.
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-[Play at localhost:5171](http://localhost:5171). Vite uses strict port 5171. Graphics, audio, simulation, and saves are local, with no external assets or services.
+[Play at localhost:5171](http://localhost:5171). Set `PADDLE_PORT` to use a different port for another worktree, for example `PADDLE_PORT=5175 npm run dev`. Graphics, audio, simulation, and saves are local, with no external assets or services. Keep using the same hostname and port to load that browser's career.
 
 ## Keyboard and optional pointer controls
 
@@ -110,4 +110,4 @@ PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium
 PLAYWRIGHT_BROWSERS_PATH=0 npm run test:browser
 ```
 
-An installed Chromium executable can be supplied through `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Browser tests reuse the server on strict port 5171.
+An installed Chromium executable can be supplied through `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Playwright starts its own Vite server on port 5171 or `PADDLE_PORT` and fails if that port is in use. Choose a free port when the manual review server is already running.
