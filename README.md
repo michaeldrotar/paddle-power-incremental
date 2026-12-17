@@ -31,7 +31,9 @@ The whole game works with a keyboard. Shortcut prompts appear when using it; poi
 | ↑ / ↓, Tab, Enter | Navigate and activate menu, improvement, and simulator controls |
 | S / J / O / D / L in the menu | Sound / journal / replay opening / Dev mode / simulator |
 | R / W / X / D in the simulator | Run / watch opening / cancel / download report |
-| B in a preview or director game | Return to the saved career |
+| 1 / 2 / 3 in the Dev menu | First Contact / First Automation / Running Circuit |
+| R in a playtest scenario | Restart the scenario |
+| B in a sandbox | Return to the saved career |
 
 The mouse and touch are optional: deliberately move or press on the court to control the paddle, and click or tap any choice. On portrait screens the court stands upright with your paddle at the bottom, so dragging sideways moves it. Keyboard release holds position. A new rally preserves the selected control mode. Held movement keys take priority over pointer movement. Manual movement switches off the single-ball assistant; while it plays, only a press or drag on the court takes over.
 
@@ -89,6 +91,8 @@ Opening, play, narration, pause menu, improvements, journal, and simulator are e
 Careers save every three real seconds, on purchases, and on leaving. Reload retains progression and starts a fresh rally. Play continues when the window loses focus; held keys are released. Enabled automation or a shared circuit can catch up the same simulation when returning to a background tab, up to eight hours. Closing the page grants no offline credit.
 
 **Dev mode on** is enabled by default and labeled on the title, court, and menu. Its toggle persists separately from career progress. **Simulator** runs rapid seeded campaigns and offers checkpoints watched at 1×, 10×, or 100×. The director chooses upgrades, reads trajectories exactly, manages heat, and links courts while obeying physical movement limits. Rapid and watched runs use identical fixed steps. Reports can be downloaded; career and sandbox saves stay isolated. Automatic narration acknowledgment means reported timings measure active play.
+
+The Dev menu also opens three repeatable playtests. **First Contact** starts just before the first orb reaches the paddle. **First Automation** starts with the assistant on, Glimmer built, and 1,200 energy to spend. **Running Circuit** opens with three orbs and both paddles generating energy. **Restart scenario** restores the starting setup. **Return to career** resumes the career from where you opened the menu. Reloading during a playtest takes you back to the career title screen.
 
 **Quick reset** immediately erases the Rally career, stops any simulation, and returns to the opening without confirmation. It works from the director and story preview too. Select it deliberately with the pointer or menu navigation; there is no global reset letter key.
 

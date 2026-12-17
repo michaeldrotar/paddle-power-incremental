@@ -1,6 +1,7 @@
 import './game.css';
 import { createCampaign, parseCampaign, tick, startRound, buy, cost, cap, unlocked, revealed, blueprintNote, stats, controlTarget, takeoverCost, takeover, useFocus, clock, storyBeats, acknowledgeStory, upgradeEffect, SLIP, guide, cooperative, type Ball, type Campaign, type Stat, type Style, type Policy, type Track } from './model.ts';
 import { STEP, simStep, type SimReport } from './simulation.ts';
+import { createScenario, scenarios, type ScenarioId } from './scenarios.ts';
 import { PaddleControls, movementKeys } from './controls.ts';
 import { introLight,introNarrationOpacity,INTRO_RETURNS } from './intro.ts';
 import { drawCourt, journal, fitCourt, toScreen, courtY, upright, lights, type Float } from './view.ts';
@@ -78,20 +79,35 @@ function load() {
     }
 }
 type Screen = 'opening' | 'playing' | 'signal' | 'menu' | 'upgrades' | 'journal' | 'lab';
+type CareerScreen = 'opening' | 'playing' | 'signal' | 'upgrades';
+type SandboxKind = 'story' | 'director' | ScenarioId;
+interface Sandbox {
+    kind: SandboxKind;
+    career: { screen: CareerScreen; operator: boolean; selected: Stat | null; taught: boolean; tipsShown: Set<string> };
+}
 let screen: Screen = 'opening';
-let menuOrigin: 'opening' | 'playing' = 'opening';
+let menuOrigin: CareerScreen = 'opening';
 let devMode = true;
 try { devMode = localStorage.getItem('paddle-power-dev-mode') !== 'off'; } catch {}
 let promptDevice:'keyboard'|'pointer'|'touch'=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
 const paddleInput = new PaddleControls();
 let observedRound = 0;
-let live = load(), state = live, sandbox = false, director = false, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail = new Map<Ball, { x: number; y: number }[]>(), seenReturns = 0;
+let live = load(), state = live, operator = live.levels.automation > 0, speed = 1, accumulator = 0, previous = 0, uiTime = 0, saveTime = 0, report: SimReport | null = null, worker: Worker | null = null, policy: Policy = 'adaptive', trail = new Map<Ball, { x: number; y: number }[]>(), seenReturns = 0;
+let sandbox: Sandbox | null = null, careerStarted = false;
 let shownShop = '', floats: Float[] = [], gained = 0, floatTime = 0, tipTime = 0, taught = false, shownScore = '', earnings: { t: number; e: number }[] = [], rate = 0;
-const tipsShown = new Set<string>();
-$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label><button id="exit-sandbox">Return to career</button></div>
+let tipsShown = new Set<string>();
+const isDirector = () => sandbox?.kind === 'director';
+const activeScenario = () => {
+    const kind = sandbox?.kind;
+    return kind && kind !== 'story' && kind !== 'director' ? kind : null;
+};
+const scenarioIds = Object.keys(scenarios) as ScenarioId[];
+const scenarioButtons = scenarioIds.map(id => `<button id="${id}" class="game-prompt menu-tool">${scenarios[id]}</button>`).join('');
+const sandboxActions = (prefix = '', style = '') => `<button id="${prefix}restart-scenario" class="${style}" hidden>Restart scenario</button><button id="${prefix}exit-sandbox" class="${style}" hidden>Return to career</button>`;
+$('#app').innerHTML = `<section id="opening" class="opening-screen" data-screen="opening"><div class="opening-scene" aria-hidden="true"><i class="scene-paddle"></i><i class="scene-light"></i></div><button id="opening-menu" class="menu-entry" aria-label="Open menu">${svg(icon.menu)}<small data-dev-label>Dev mode on</small></button><div class="opening-title"><small>A LITTLE MOTION GOES A LONG WAY</small><h1>Paddle Power<span>Incremental</span></h1><button id="play" class="game-prompt">Begin</button><button id="opening-back" hidden>Return to career</button></div></section><main id="game-screen" class="game" hidden><header class="hud"><div class="hud-side"><div id="progress-bar" class="wallet" hidden><span class="bolt">${svg(icon.income)}</span><strong id="capital">0 <small>e</small></strong><span id="return-pay"></span></div></div><div class="hud-center"><div class="score" aria-label="Score"><b id="player-score">0</b><span id="score-label">returns</span><b id="enemy-score"></b></div><span id="court-status"></span></div><div class="hud-side end"><button id="menu-open" class="menu-entry" aria-label="Open menu">${svg(icon.pause)}<small data-dev-label>DEV</small></button></div></header><div id="sandbox-banner" hidden><span id="sandbox-label">DIRECTOR SANDBOX</span><label id="speed-control"><select id="watch-speed"><option value="1">1× real time</option><option value="10">10×</option><option value="100">100×</option></select></label>${sandboxActions()}</div>
 <section class="arena"><canvas id="rally-canvas" tabindex="0" aria-label="Paddle Power Incremental. Drag or use W and S to move. Space pauses."></canvas><p id="intro-narration" class="intro-narration" role="status" aria-live="polite"></p><div id="move-hint" class="move-hint" aria-hidden="true" hidden><span class="hint-dot"></span><span class="hint-keys"><kbd class="key-back"></kbd><kbd class="key-forward"></kbd></span></div><p id="quiet-hint" class="tip" role="status"></p><div id="story-overlay" class="story" hidden><div id="chapters" class="chapters" aria-hidden="true"></div><span class="signal">— THE LIGHT BETWEEN YOU —</span><h1 id="story-title"></h1><p id="story-text"></p><button id="story-continue" class="game-prompt" aria-label="Continue"><span>Continue</span><span id="continue-input" aria-hidden="true">Enter</span></button></div><div id="result-overlay" class="point-message" hidden><span id="result-title"></span><small id="result-body"></small><button id="next-round">Birth a new orb</button></div></section>
 <footer class="dock"><div class="abilities"><button id="focus" class="ability" hidden><span class="ability-icon">${svg(icon.recovery)}</span><span id="focus-label" class="ability-label">Cool</span></button><button id="operator" class="ability" hidden><span class="ability-icon">${svg(icon.automation)}</span><span id="operator-label" class="ability-label">Assistant off</span></button><button id="generator" class="ability" hidden><span class="ability-icon">${svg(icon.sync)}</span><span id="generator-label" class="ability-label">Close circuit</span></button></div></footer><section id="workshop" class="shop" aria-labelledby="workshop-title" hidden><div class="shop-content"><div class="sheet-head"><div class="sheet-title"><small id="workshop-signal"></small><h2 id="workshop-title"></h2></div><div class="wallet"><span class="bolt">${svg(icon.income)}</span><strong id="shop-capital">0</strong></div><button id="workshop-close" class="serve">Birth a new orb</button></div><p id="workshop-note" class="sheet-note"></p><div class="machine"><div id="training" role="group" aria-label="Machine schematic"></div><aside id="part" aria-live="polite"></aside></div><div id="ownership" hidden><p id="control-label"></p><span class="meter"><i id="control-fill"></i></span><button id="acquire-open">Link another court</button></div></div></section></main>
-<section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button></nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Simulator and instant career reset.</p><div id="dev-tools"><button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
+<section id="menu" class="state-screen pause-screen" data-screen="menu" aria-labelledby="menu-title" hidden><header class="pause-heading"><small>PADDLE POWER / INCREMENTAL</small><h1 id="menu-title">Paused</h1><p id="career-time"></p></header><div class="pause-columns"><nav class="pause-actions" aria-label="Pause menu"><button id="menu-close" class="game-prompt menu-action"><span id="resume-label">Resume</span><kbd>Esc</kbd></button><button id="audio" class="game-prompt menu-action" aria-pressed="false">Sound <span id="audio-value">off</span></button><button id="journal-open" class="game-prompt menu-action">The signal</button><button id="story-preview" class="game-prompt menu-action">Replay opening</button>${sandboxActions('menu-', 'game-prompt menu-action')}</nav><aside class="dev-section" aria-label="Development"><button id="dev-toggle" class="game-prompt menu-action" aria-pressed="true">Dev mode <span id="dev-value">on</span></button><p class="dev-description">Playtest scenarios, simulator and instant career reset.</p><div id="dev-tools">${scenarioButtons}<button id="lab-open" class="game-prompt menu-tool"><span>Simulator</span><small>Advance time rapidly. Watch any stage at 1×.</small></button><button id="reset" class="game-prompt menu-tool"><span>Quick reset</span><small>Erase this career and restart the opening.<br>Immediate. No confirmation.</small></button></div></aside></div><footer class="pause-footer"><p id="save-label">Saved on this browser</p><p class="menu-keyboard-hint">↑ ↓ Select · Enter Choose · Esc Back</p></footer></section>
 <section id="journal" class="state-screen" data-screen="journal" hidden><div class="sheet-head"><h2>The signal</h2><button id="journal-close" aria-label="Back to menu">←</button></div><div id="journal-entries"></div></section>
 ${labMarkup}`;
 const canvas = $<HTMLCanvasElement>('#rally-canvas'), ctx = canvas.getContext('2d')!;
@@ -100,26 +116,32 @@ document.querySelectorAll<HTMLElement>('.state-screen').forEach(el => { const co
 function setScreen(next: Screen) {
     paddleInput.suspend(state.player.y); accumulator = 0; screen = next; render();
     if (next === 'playing') canvas.focus();
+    else if (next === 'signal') $('#story-continue').focus();
     else if (next === 'menu') $('#menu-close').focus();
     else if (next === 'opening') $('#play').focus();
     else if (next === 'lab') $('#lab-close').focus();
     else if (next === 'journal') $('#journal-close').focus();
     else if (next === 'upgrades') ($(`#training [data-stat="${selection(state)}"]`) ?? $('#workshop-close')).focus({ preventScroll: true });
 }
-function openMenu() { menuOrigin = screen === 'opening' ? 'opening' : 'playing'; persist(); setScreen('menu'); }
+function openMenu() {
+    if (screen === 'opening' || screen === 'playing' || screen === 'signal' || screen === 'upgrades') menuOrigin = screen;
+    persist();
+    setScreen('menu');
+}
 function resume() { setScreen(menuOrigin); }
 function rebaseRound() { observedRound = state.round; paddleInput.rebase(state.player.y); }
 /** By hand, upgrades wait for a rest. Once the paddle plays itself, they stay open beside the court. */
-const playsItself = () => !director && (state.synchronized || operator && state.levels.automation > 0);
+const playsItself = () => !isDirector() && (state.synchronized || operator && state.levels.automation > 0);
 const affordable = (s: Campaign, k: Stat) => unlocked(s, k) && s.levels[k] < cap(s, k) && s.capital >= cost(s, k);
 /** By hand, every point ends at the upgrades; a new orb is born when the player is ready. */
-function restStop() { if (state.phase === 'break' && state.story > 0 && state.storySeen === state.story && !playsItself() && !director) setScreen('upgrades'); }
+function restStop() { if (state.phase === 'break' && state.story > 0 && state.storySeen === state.story && !playsItself() && !isDirector()) setScreen('upgrades'); }
 function serve() { startRound(state); rebaseRound(); render(); canvas.focus(); }
 const money = (n: number) => Intl.NumberFormat('en', { notation: n >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: 0 }).format(n);
 let sound = false, audio: AudioContext | undefined, lastSound = 0;
 function persist() {
-    if (sandbox)
-        return;
+    if (!sandbox && careerStarted) saveCareer();
+}
+function saveCareer() {
     try {
         localStorage.setItem('hostile-rally-v4', JSON.stringify(live));
         $('#save-label').textContent = 'Saved on this browser';
@@ -143,7 +165,7 @@ function beep(freq: number) {
     o.stop(audio.currentTime + .09);
 }
 function render() {
-    const s = state;
+    const s = state, director = isDirector(), scenario = activeScenario();
     if (director && screen === 'playing')
         s.storySeen = s.story;
     const pending = s.storySeen < s.story;
@@ -184,7 +206,12 @@ function render() {
     $('#dev-tools').hidden = !devMode;
     document.querySelectorAll<HTMLElement>('[data-dev-label]').forEach(el => { el.hidden = !devMode; });
     $('#sandbox-banner').hidden = !sandbox;
-    $('#sandbox-label').textContent = director ? 'DIRECTOR SANDBOX' : 'STORY PREVIEW · career untouched';
+    $('#sandbox-label').textContent = scenario ? scenarios[scenario] : director ? 'DIRECTOR SANDBOX' : 'STORY PREVIEW · career untouched';
+    $('#sandbox-banner').classList.toggle('scenario', !!scenario);
+    for (const prefix of ['', 'menu-']) {
+        $(`#${prefix}restart-scenario`).hidden = !scenario;
+        $(`#${prefix}exit-sandbox`).hidden = !sandbox;
+    }
     $('#speed-control').hidden = !director;
     // By hand the score is Pong's; once the paddle plays itself, the volley is what counts.
     const shared = cooperative(s, { automation: operator, director });
@@ -211,7 +238,7 @@ function render() {
         $('#result-title').textContent = !r ? 'Ready.' : r.won ? 'Point to you.' : 'The orb slipped past.';
         $('#result-body').textContent = r ? `${money(s.roundIncome)} e gathered · ${r.reason}` : '';
     }
-    $('#court-status').textContent = sandbox ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
+    $('#court-status').textContent = director ? 'DIRECTOR' : s.synchronized ? 'IN UNISON' : operator && s.levels.automation ? 'ASSISTANT' : '';
     $('#return-pay').textContent = !s.intro.completed ? '' : playsItself() ? (rate ? `${money(rate)} e / min` : '') : s.phase === 'rally' && s.roundIncome ? `+${money(s.roundIncome)} this volley` : '';
     $('#focus').hidden = s.story < 3;
     $('#focus-label').textContent = s.focusCooldown > 0 ? `${Math.ceil(s.focusCooldown)}s` : 'Cool';
@@ -238,7 +265,7 @@ function render() {
     $('#control-fill').style.width = `${Math.min(1, s.control / controlTarget(s)) * 100}%`;
     $('#acquire-open').toggleAttribute('disabled', s.control < controlTarget(s) || s.capital < takeoverCost(s));
     // Controls are taught once, in context: the hint waits for the first deliberate move after movement awakens.
-    const teach = screen === 'playing' && !pending && !sandbox && !s.intro.completed && s.intro.hits > 0 && !taught;
+    const teach = screen === 'playing' && !pending && (!sandbox || scenario === 'first-contact') && !s.intro.completed && s.intro.hits > 0 && !taught;
     $('#move-hint').hidden = !teach;
     if (teach) {
         const [x, y] = toScreen(130, s.player.y), hint = $('#move-hint');
@@ -253,10 +280,10 @@ function render() {
     $('#career-time').textContent = `${clock(s.time)} · ${s.takeovers} courts linked · ${s.sharedReturns} shared returns`;
     html('#journal-entries', journal(s));
 }
-$('#play').onclick = () => { startRound(state); rebaseRound(); setScreen('playing'); };
+$('#play').onclick = () => { if (!sandbox) careerStarted = true; startRound(state); rebaseRound(); setScreen('playing'); };
 $('#story-continue').onclick = () => { acknowledgeStory(state); persist(); render(); canvas.focus(); restStop(); };
 $('#next-round').onclick = serve;
-$('#story-preview').onclick = () => { persist(); sandbox = true; director = false; state = createCampaign(); operator = false; speed = 1; trail.clear(); accumulator = 0; setScreen('opening'); render(); };
+$('#story-preview').onclick = () => enterSandbox('story', createCampaign(), 'opening');
 $('#menu-open').onclick = openMenu;
 $('#opening-menu').onclick = openMenu;
 $('#menu-close').onclick = resume;
@@ -264,7 +291,7 @@ $('#dev-toggle').onclick = () => {
     devMode = !devMode;
     if (!devMode) {
         if (worker) $('#lab-cancel').click();
-        if (director) leaveSandbox('menu');
+        if (isDirector() || activeScenario()) leaveSandbox('menu');
     }
     try { localStorage.setItem('paddle-power-dev-mode', devMode ? 'on' : 'off'); } catch {}
     render();
@@ -304,7 +331,7 @@ $('#acquire-open').onclick = () => {
         setScreen('playing');
     }
 };
-function pointerInput(e: PointerEvent, pressed = false) { if (screen !== 'playing' || director || state.synchronized)
+function pointerInput(e: PointerEvent, pressed = false) { if (screen !== 'playing' || isDirector() || state.synchronized)
     return; const rect = canvas.getBoundingClientRect(); const y = courtY(e.clientX - rect.left, e.clientY - rect.top); if (paddleInput.pointer(y, e.movementX, e.movementY, pressed)){operator = false;inputDevice(e.pointerType==='touch'?'touch':'pointer');learnMovement();} }
 /** Movement only counts as learned once the paddle is awake enough to move. */
 function learnMovement() { if (state.intro.hits > 0 || state.intro.completed) taught = true; }
@@ -313,14 +340,16 @@ canvas.onpointermove = e => { if (e.pointerType === 'mouse' && !playsItself() ||
     pointerInput(e); };
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); pointerInput(e, true); canvas.focus(); };
 type Shortcut={key:string;selector:string;label?:string};
+const sandboxShortcuts: Shortcut[] = [{key:'r',selector:'#restart-scenario'}, {key:'b',selector:'#exit-sandbox'}];
 const shortcuts:Partial<Record<Screen,Shortcut[]>>={
  opening:[{key:'enter',selector:'#play'},{key:'escape',selector:'#opening-menu'},{key:'b',selector:'#opening-back'}],
- playing:[{key:'escape',selector:'#menu-open',label:'Esc'},{key:' ',selector:'#menu-open',label:'Esc'}, {key:'e',selector:'#focus'}, {key:'a',selector:'#operator'}, {key:'c',selector:'#generator'}, {key:'enter',selector:'#next-round'}, {key:'b',selector:'#exit-sandbox'}],
- menu:[{key:'escape',selector:'#menu-close'}, {key:'s',selector:'#audio'}, {key:'j',selector:'#journal-open'}, {key:'o',selector:'#story-preview'}, {key:'d',selector:'#dev-toggle'}, {key:'l',selector:'#lab-open'}],
- upgrades:[{key:'escape',selector:'#workshop-close'}, {key:'c',selector:'#acquire-open'}],
+ playing:[{key:'escape',selector:'#menu-open',label:'Esc'},{key:' ',selector:'#menu-open',label:'Esc'}, {key:'e',selector:'#focus'}, {key:'a',selector:'#operator'}, {key:'c',selector:'#generator'}, {key:'enter',selector:'#next-round'}, ...sandboxShortcuts],
+ signal:sandboxShortcuts,
+ menu:[{key:'escape',selector:'#menu-close'}, {key:'s',selector:'#audio'}, {key:'j',selector:'#journal-open'}, {key:'o',selector:'#story-preview'}, {key:'d',selector:'#dev-toggle'}, {key:'l',selector:'#lab-open'}, {key:'r',selector:'#menu-restart-scenario'}, {key:'b',selector:'#menu-exit-sandbox'}, ...scenarioIds.map((id, index) => ({key:String(index + 1),selector:`#${id}`}))],
+ upgrades:[{key:'escape',selector:'#workshop-close'}, {key:'c',selector:'#acquire-open'}, ...sandboxShortcuts],
  journal:[{key:'escape',selector:'#journal-close'}],lab:[{key:'escape',selector:'#lab-close'},{key:'r',selector:'#lab-run'},{key:'w',selector:'#watch-opening'},{key:'x',selector:'#lab-cancel'},{key:'d',selector:'#export-report'}]
 };
-for(const actions of Object.values(shortcuts))for(const action of actions){
+for(const action of new Set(Object.values(shortcuts).flat())){
  const el=$(action.selector);el.dataset.shortcut=action.label??({enter:'Enter',escape:'Esc'}[action.key]??action.key.toUpperCase());
  const key=action.key===' '?'Space':action.key==='escape'?'Escape':action.key==='enter'?'Enter':action.key.toUpperCase();
  el.setAttribute('aria-keyshortcuts',[el.getAttribute('aria-keyshortcuts'),key].filter(Boolean).join(' '));
@@ -336,7 +365,8 @@ window.addEventListener('keydown', e => {
  const k=e.key.toLowerCase();
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(!['shift','control','alt','meta'].includes(k))inputDevice('keyboard');
- if(screen==='signal'&&(k==='enter'||k===' ')){e.preventDefault();if(!e.repeat)$('#story-continue').click();return;}
+ const nativeConfirm=(k==='enter'||k===' ')&&(e.target as HTMLElement).matches('button,a');
+ if(screen==='signal'&&(k==='enter'||k===' ')&&!nativeConfirm){e.preventDefault();if(!e.repeat)$('#story-continue').click();return;}
  const field=(e.target as HTMLElement).matches('input,select,textarea');
  if(k==='escape'){
   e.preventDefault();if(e.repeat)return;
@@ -345,7 +375,6 @@ window.addEventListener('keydown', e => {
   return;
  }
  if(field)return;
- if(screen==='playing'&&k===' '){e.preventDefault();if(!e.repeat)openMenu();return;}
  const part=(document.activeElement as HTMLElement|null)?.closest<HTMLElement>('#training [data-stat]');
  if(part&&k.startsWith('arrow')){
   // Arrows follow the schematic: the nearest part in that direction.
@@ -361,15 +390,14 @@ window.addEventListener('keydown', e => {
   const current=choices.indexOf(document.activeElement as HTMLElement);
   choices[(current+(k==='arrowdown'?1:-1)+choices.length)%choices.length]?.focus();return;
  }
- // Enter and Space activate a focused menu choice through the browser's native button behavior.
- const nativeConfirm=screen!=='playing'&&(k==='enter'||k===' ')&&(e.target as HTMLElement).matches('button,a');
+ // Enter and Space activate focused buttons through the browser's native behavior.
  if(!nativeConfirm){
   const action=shortcuts[screen]?.find(a=>a.key===k);
   const el=action?$(action.selector):null;
   if(usable(el)){e.preventDefault();if(!e.repeat){el.focus({preventScroll:true});el.click();}return;}
  }
  if(screen!=='playing')return;
- if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);learnMovement();if(!director)operator=false;}
+ if(movementKeys.has(k)){e.preventDefault();paddleInput.keyDown(k);learnMovement();if(!isDirector())operator=false;}
 });
 window.addEventListener('keyup', e => paddleInput.keyUp(e.key));
 window.addEventListener('blur', () => { paddleInput.suspend(state.player.y); persist(); });
@@ -384,32 +412,50 @@ $('#reset').onclick = () => {
     markup.delete('#lab-result');
     html('#lab-result', 'Choose a duration. A 24-hour run usually takes a few seconds.');
     html('#lab-checkpoints', '');
-    live = createCampaign(); state = live; sandbox = false; director = false;
-    operator = false; speed = 1; trail.clear(); seenReturns = 0;
-    saveTime = 0; menuOrigin = 'opening'; rebaseRound(); persist(); setScreen('opening');
+    live = createCampaign(); state = live; sandbox = null; careerStarted = false;
+    operator = false; selected = null; taught = false; tipsShown = new Set();
+    saveTime = 0; menuOrigin = 'opening'; clearRunDisplay(); saveCareer(); setScreen('opening');
 };
-function watch(s: Campaign) {
-    if (!sandbox)
-        persist();
-    sandbox = true;
-    director = true;
-    state = structuredClone(s);
+function clearRunDisplay() {
     speed = 1;
-    accumulator = 0;
+    previous = 0;
     trail.clear();
+    floats = []; gained = 0; floatTime = 0; tipTime = 0;
+    earnings = []; rate = 0; shownScore = ''; seenReturns = state.returns;
+    rebaseRound();
     $<HTMLSelectElement>('#watch-speed').value = '1';
-    setScreen('playing');
-    rebaseRound();
-    render();
 }
+function enterSandbox(kind: SandboxKind, next: Campaign, nextScreen: Screen = 'playing') {
+    persist();
+    sandbox = { kind, career: sandbox?.career ?? { screen: menuOrigin, operator, selected, taught, tipsShown } };
+    state = next;
+    operator = state.levels.automation > 0;
+    selected = null; taught = false; tipsShown = new Set();
+    clearRunDisplay();
+    setScreen(nextScreen);
+}
+function watch(s: Campaign) { enterSandbox('director', structuredClone(s)); }
+function launchScenario(id: ScenarioId) {
+    if (!devMode) return;
+    const next = createScenario(id);
+    if (next.phase === 'ready') startRound(next);
+    enterSandbox(id, next);
+}
+for (const id of scenarioIds) $(`#${id}`).onclick = () => launchScenario(id);
 $('#opening-back').onclick = () => $('#exit-sandbox').click();
-function leaveSandbox(next?: Screen) {
-    state = live; sandbox = false; director = false; speed = 1; accumulator = 0; trail.clear();
-    rebaseRound();
-    if (next === 'menu') menuOrigin = state.phase === 'ready' ? 'opening' : 'playing';
-    setScreen(next ?? (state.phase === 'ready' ? 'opening' : 'playing'));
+function leaveSandbox(next?: 'menu') {
+    if (!sandbox) return;
+    const career = sandbox.career;
+    state = live; sandbox = null;
+    ({ operator, selected, taught, tipsShown } = career);
+    clearRunDisplay();
+    menuOrigin = career.screen;
+    setScreen(next ?? career.screen);
 }
-$('#exit-sandbox').onclick = () => leaveSandbox();
+for (const prefix of ['', 'menu-']) {
+    $(`#${prefix}restart-scenario`).onclick = () => { const id = activeScenario(); if (id) launchScenario(id); };
+    $(`#${prefix}exit-sandbox`).onclick = () => leaveSandbox();
+}
 $('#watch-speed').onchange = () => { speed = Number($<HTMLSelectElement>('#watch-speed').value); };
 $('#lab-open').onclick = () => { if (devMode) setScreen('lab'); };
 $('#lab-close').onclick = () => setScreen('menu');
@@ -462,9 +508,9 @@ $('#export-report').onclick = () => {
     URL.revokeObjectURL(url);
 };
 function frame(now: number) {
-    const elapsed = Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000 || 0);
+    const elapsed = previous ? Math.min(!sandbox && (state.synchronized || operator && state.levels.automation) ? 28800 : .1, (now - previous) / 1000) : 0;
     previous = now;
-    const dt = Math.min(.1, elapsed), capital = state.capital;
+    const dt = Math.min(.1, elapsed), capital = state.capital, director = isDirector();
     if (screen === 'playing') {
         tipTime = Math.max(0, tipTime - dt);
         accumulator += elapsed * speed;
