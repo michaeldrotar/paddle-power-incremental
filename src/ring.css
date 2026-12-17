@@ -1,0 +1,99 @@
+.ring-preview {
+    overflow: auto;
+    min-height: 100dvh;
+    background: radial-gradient(ellipse at 34% 46%, #14221c 0%, #0a1013 67%);
+}
+
+.rig {
+    width: min(100%, 1080px);
+    margin: auto;
+    padding: max(26px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
+    gap: clamp(18px, 4vw, 48px);
+    align-items: center;
+}
+
+.rig-heading { grid-column: 1 / -1; }
+.rig-heading h1 {
+    margin: 0 0 8px;
+    font-size: clamp(32px, 5vw, 60px);
+    font-weight: 450;
+    line-height: 1.05;
+    letter-spacing: -.045em;
+    color: #eef6e8;
+}
+
+.rig-heading p, .console p, .court figcaption {
+    margin: 0;
+    color: #aabfb0;
+    line-height: 1.55;
+}
+
+.rig-heading p { font-size: 16px; }
+
+.court {
+    margin: 0;
+    width: min(100%, max(400px, calc(100dvh - 180px)));
+    justify-self: center;
+    text-align: center;
+}
+
+.court canvas {
+    position: static;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    touch-action: auto;
+}
+
+.console {
+    border: 1px solid #3b5145;
+    border-radius: 15px;
+    background: #101a16;
+}
+
+.dial, .trial { padding: 20px; }
+.dial { border-bottom: 1px solid #3b5145; }
+.dial-heading, .dial-limits { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dial-heading label { font-size: 17px; font-weight: 600; }
+.dial-heading span, .dial-limits, .trial-progress { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dial-heading span { font-size: 24px; color: var(--lime); }
+.dial-limits { color: #aabfb0; margin: -6px 3px 8px; }
+.dial input { display: block; width: 100%; height: 44px; accent-color: var(--lime); padding: 0; margin: 0; cursor: pointer; }
+
+.readings {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 10px;
+}
+
+.readings dt { color: #aabfb0; }
+.readings dd { margin: 4px 0 0; font: 600 24px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.readings small { font-size: 14px; }
+.readings .energy { color: var(--lime); white-space: nowrap; }
+.trial-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 14px; }
+.trial-progress { display: grid; gap: 6px; color: #aabfb0; }
+.trial progress { width: 100%; height: 8px; accent-color: var(--green); }
+.trial button { min-width: 116px; padding-inline: 10px; }
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+    .rig { grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 520px; }
+    .court { width: 100%; }
+    .dial, .trial { padding: 14px 16px; }
+}
+
+@media (max-width: 420px) {
+    .court canvas { width: min(100%, 324px); margin-inline: auto; }
+}
